@@ -67,14 +67,15 @@ export function AuthProvider({ children }) {
         setUser(resolvedUser);
         localStorage.setItem("user", JSON.stringify(resolvedUser));
       } catch {
-        logout(); // fallback if token invalid or refresh failed
+        // Stay signed in: a slow or failing server is not a bad session. A
+        // rejected token is signed out by apiFetch ("auth:logout" above).
       } finally {
         setLoading(false);
       }
     };
 
     restoreSession();
-  }, [logout]);
+  }, []);
 
   // Email/password login
   const login = async (email, password) => {

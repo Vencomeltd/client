@@ -29,7 +29,7 @@ export function CustomerRoute({ children }) {
 export function AdminRoute({ children }) {
   const token = getToken();
   const user = getUser();
-  if (!token) return <Navigate to="/login" replace />;
+  if (!token) return <Navigate to="/admin/login" replace />;
   if (!user?.isAdmin) return <Navigate to="/admin/login" replace />;
   return children;
 }
