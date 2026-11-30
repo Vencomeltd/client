@@ -21,6 +21,10 @@ export default function AdminLogin() {
   }, []);
 
   const finishLogin = (data) => {
+    // An admin sign-in has no refresh token. One left over from an earlier
+    // normal sign-in would swap that person's session in later.
+    localStorage.removeItem("vencome_refresh");
+    localStorage.removeItem("refreshToken");
     localStorage.setItem("vencome_token", data.token);
     localStorage.setItem("vencome_user", JSON.stringify(data.user));
     localStorage.setItem("token", data.token);

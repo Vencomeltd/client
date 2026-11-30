@@ -18,14 +18,28 @@ export const setActAsHost = (hostId) => {
   }
 };
 
+const SESSION_KEYS = [
+  "vencome_token", "vencome_refresh", "vencome_user", "vencome_login_time",
+  "token", "refreshToken", "user",
+];
+
+// Clears the sign-in and sends the person back to where they signed in from:
+// admins to the admin sign-in, everyone else to the main one.
+const endSession = () => {
+  let isAdmin = window.location.pathname.startsWith("/admin");
+  try {
+    isAdmin = isAdmin || Boolean(JSON.parse(localStorage.getItem("vencome_user"))?.isAdmin);
+  } catch {
+    // unreadable stored user: treat as a normal sign-in
+  }
+  SESSION_KEYS.forEach((key) => localStorage.removeItem(key));
+  window.location.href = isAdmin ? "/admin/login?reason=expired" : "/login";
+};
+
 const refreshAccessToken = async () => {
   const refreshToken = localStorage.getItem("vencome_refresh");
   if (!refreshToken) {
-    localStorage.removeItem("vencome_token");
-    localStorage.removeItem("vencome_refresh");
-    localStorage.removeItem("vencome_user");
-    localStorage.removeItem("vencome_login_time");
-    window.location.href = "/login";
+    endSession();
     throw new Error("Session expired");
   }
 
@@ -36,11 +50,7 @@ const refreshAccessToken = async () => {
   });
 
   if (!response.ok) {
-    localStorage.removeItem("vencome_token");
-    localStorage.removeItem("vencome_refresh");
-    localStorage.removeItem("vencome_user");
-    localStorage.removeItem("vencome_login_time");
-    window.location.href = "/login";
+    endSession();
     throw new Error("Session expired");
   }
 
@@ -50,11 +60,12 @@ const refreshAccessToken = async () => {
   return newToken;
 };
 
-const isTokenExpired = (token) => {
+const isTokenExpired = (token, marginMs) => {
   try {
-    const base64 = token.split(".")[1];
+    // Tokens are base64url, which atob() can't read as it is.
+    const base64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
     const decoded = JSON.parse(atob(base64));
-    return decoded.exp * 1000 < Date.now() + 300000;
+    return decoded.exp * 1000 < Date.now() + marginMs;
   } catch {
     return true;
   }
@@ -63,7 +74,10 @@ const isTokenExpired = (token) => {
 export const apiFetch = async (endpoint, options = {}) => {
   let token = localStorage.getItem("vencome_token");
 
-  if (!token || isTokenExpired(token)) {
+  // Refresh 5 minutes early, but only a session that can be refreshed. Admin
+  // and support-access sessions have no refresh token: they run to their end.
+  const margin = localStorage.getItem("vencome_refresh") ? 300000 : 0;
+  if (!token || isTokenExpired(token, margin)) {
     token = await refreshAccessToken();
   }
 
@@ -91,10 +105,7 @@ export const apiFetch = async (endpoint, options = {}) => {
   });
 
   if (response.status === 401) {
-    localStorage.removeItem("vencome_token");
-    localStorage.removeItem("vencome_refresh");
-    localStorage.removeItem("vencome_user");
-    window.location.href = "/login";
+    endSession();
     throw new Error("Session expired");
   }
 
