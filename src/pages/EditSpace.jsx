@@ -107,7 +107,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
         if (!response.ok) throw new Error("Property not found");
         const data = await response.json();
         const p = data.property || data;
-        if (p.listingType === "building") setBuilding({ id: p._id, units: p.units || [] });
+        if (p.listingType === "building") setBuilding({ id: p._id, units: p.units || [], hidden: p.hiddenUnits || [] });
         if (p.listingType === "unit") {
           const details = p.unitDetails || {};
           setRoom({
@@ -1006,7 +1006,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
           ) : null}
         </div>
 
-        {building && <BuildingRoomsEditor buildingId={building.id} initialUnits={building.units} />}
+        {building && <BuildingRoomsEditor buildingId={building.id} initialUnits={building.units} initialHidden={building.hidden} />}
 
         {!building && (<>
         <div
