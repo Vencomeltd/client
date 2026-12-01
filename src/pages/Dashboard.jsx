@@ -138,6 +138,10 @@ function IncompleteProfileBanner({ token }) {
   );
 }
 
+// A building with no published room is switched on but hidden from guests.
+const hiddenBuilding = (listing) =>
+  listing.listingType === "building" && !((listing.liveRooms ?? listing.unitsAvailable) > 0);
+
 function IncompleteDraftBanner({ token }) {
   const [drafts, setDrafts] = useState([]);
 
@@ -590,10 +594,10 @@ export default function Dashboard() {
                     />
                     <span
                       className={`absolute left-3 top-3 rounded-full px-3 py-[5px] text-[11px] font-bold uppercase tracking-[0.5px] ${
-                        listing.isActive ? "bg-[#16A34A] text-white" : "bg-[#9CA3AF] text-white"
+                        !listing.isActive ? "bg-[#9CA3AF] text-white" : hiddenBuilding(listing) ? "bg-[#D97706] text-white" : "bg-[#16A34A] text-white"
                       }`}
                     >
-                      {listing.isActive ? "Active" : "Inactive"}
+                      {!listing.isActive ? "Inactive" : hiddenBuilding(listing) ? "Hidden: no rooms" : "Active"}
                     </span>
                   </div>
                   <div className="p-4">

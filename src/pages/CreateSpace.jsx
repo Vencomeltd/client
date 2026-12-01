@@ -754,8 +754,9 @@ export default function CreateSpace() {
     }
     const fetchDrafts = async () => {
       try {
-        // Opened straight from an admin's draft list: go to that draft.
-        if (forHostId && openDraftParam) {
+        // Opened straight from a draft list (a building's rooms, or the admin
+        // panel): go to that draft.
+        if (openDraftParam) {
           await continueDraft(openDraftParam);
           // If it couldn't be opened (continueDraft already said so), fall back to a blank wizard.
           setEntryPhase((phase) => (phase === "loading" ? "wizard" : phase));
@@ -1524,6 +1525,8 @@ export default function CreateSpace() {
           text:
             form.listingType === "building"
               ? "Draft saved. To add rooms, use “Publish & add rooms” on Preview."
+              : form.listingType === "unit"
+              ? "Room saved as a draft. Guests can't see it."
               : "Draft saved. You can continue later from your dashboard.",
         });
       }
@@ -4880,6 +4883,19 @@ export default function CreateSpace() {
         )}
 
         <div className="sticky bottom-0 z-50 -mx-4 mt-8 border-t border-[#E5E7EB] bg-white px-4 py-3 md:-mx-8 md:px-8 md:py-4">
+          {draftNotice?.ok ? (
+            // Where to go once a draft is saved.
+            <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] font-semibold text-[#305CDE]">
+              {isRoom && form.parentBuilding && !forHostId ? (
+                <button type="button" onClick={() => navigate(`/edit-space/${form.parentBuilding}`)} className="underline-offset-2 hover:underline">
+                  Back to the building to add more rooms
+                </button>
+              ) : null}
+              <button type="button" onClick={() => navigate(forHostId ? "/admin?section=listings" : "/my-listings")} className="underline-offset-2 hover:underline">
+                {forHostId ? "Exit to admin" : "Exit to my listings"}
+              </button>
+            </div>
+          ) : null}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-h-[48px] items-center">
               {flow.indexOf(step) > 0 ? (

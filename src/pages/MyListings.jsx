@@ -52,6 +52,9 @@ export default function MyListings() {
   // one, or an already-approved one they (or the zero-photos auto-
   // unpublish) simply turned off. moderationStatus disambiguates.
   const getListingStatusInfo = (listing) => {
+    // A building with no published room is switched on but hidden from guests.
+    if (listing.isActive && listing.listingType === "building" && !((listing.liveRooms ?? listing.unitsAvailable) > 0))
+      return { label: "Hidden: no rooms", className: "bg-[#D97706] text-white" };
     if (listing.isActive) return { label: "Live", className: "bg-[#16A34A] text-white" };
     if (listing.moderationStatus === "pending_review")
       return { label: "Pending Review", className: "bg-[#D97706] text-white" };
@@ -175,7 +178,7 @@ export default function MyListings() {
                     <span>{`${listing.location?.city || ""}, ${listing.location?.country || ""}`}</span>
                   </div>
 
-                  {listing.listingType === "building" && !(listing.unitsAvailable > 0) ? (
+                  {listing.listingType === "building" && !((listing.liveRooms ?? listing.unitsAvailable) > 0) ? (
                     <p className="mt-3 rounded-lg bg-[#FEF3C7] px-3 py-2 text-[12px] font-semibold text-[#92400E]">
                       Add a room to make this building visible.
                     </p>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import apiFetch from "../utils/apiClient";
 import { MAX_UNITS, unitAvailability, unitPriceDisplay } from "../utils/buildingListing";
@@ -33,6 +33,43 @@ export default function BuildingRoomsEditor({ buildingId, initialUnits }) {
   const [busyId, setBusyId] = useState(null);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState("");
+  // Rooms saved as drafts: not listings yet, so they aren't in `units`.
+  const [drafts, setDrafts] = useState([]);
+  const [confirmDraftId, setConfirmDraftId] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await apiFetch("/drafts");
+        const data = await res.json();
+        const mine = (data.drafts || []).filter(
+          (draft) => draft.formData?.listingType === "unit" && draft.formData?.parentBuilding === buildingId
+        );
+        if (!cancelled && res.ok) setDrafts(mine);
+      } catch {
+        // the published rooms still show
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [buildingId]);
+
+  const deleteDraft = async (id) => {
+    setError("");
+    setBusyId(id);
+    try {
+      const res = await apiFetch(`/drafts/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Couldn't delete the draft");
+      setDrafts((current) => current.filter((draft) => draft._id !== id));
+      setConfirmDraftId(null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const reload = async () => {
     const res = await apiFetch(`/properties/${buildingId}`);
@@ -78,7 +115,7 @@ export default function BuildingRoomsEditor({ buildingId, initialUnits }) {
         <div>
           <h3 style={{ fontSize: 16, fontWeight: 700, color: "#0A1628", margin: 0 }}>Rooms</h3>
           <p style={{ fontSize: 13, color: "#6B7280", margin: "4px 0 0" }}>
-            {units.length} of {MAX_UNITS} rooms. Each room is a listing of its own that guests book directly; it uses the building's photos unless you add some to the room.
+            {units.length} of {MAX_UNITS} rooms published{drafts.length ? `, ${drafts.length} saved as draft` : ""}. Each room is a listing of its own that guests book directly; it uses the building's photos unless you add some to the room.
           </p>
         </div>
         {units.length >= MAX_UNITS ? null : (
@@ -100,7 +137,9 @@ export default function BuildingRoomsEditor({ buildingId, initialUnits }) {
 
       {units.length === 0 ? (
         <p style={{ color: "#92400E", fontSize: 13, background: "#FEF3C7", padding: "10px 14px", borderRadius: 8, margin: "0 0 12px" }}>
-          Add a room to make this building visible. Guests can't see a building until it has a room.
+          {drafts.length
+            ? "Guests can't see this building yet. Publish one of the draft rooms below to make it visible."
+            : "Add a room to make this building visible. Guests can't see a building until it has a room."}
         </p>
       ) : null}
 
@@ -111,6 +150,41 @@ export default function BuildingRoomsEditor({ buildingId, initialUnits }) {
       )}
 
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {drafts.map((draft) => {
+          const name = draft.title || "Untitled room";
+          const busy = busyId === draft._id;
+          return (
+            <div key={draft._id} style={{ border: "1px dashed #D1D5DB", borderRadius: 12, padding: 14 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+                <div style={{ minWidth: 0 }}>
+                  <p style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "#0A1628" }}>{name}</p>
+                  <p style={{ margin: "2px 0 0", fontSize: 13, color: "#6B7280" }}>Guests can't see this room until you publish it.</p>
+                </div>
+                <span style={{ background: "#E5E7EB", color: "#374151", fontSize: 11, fontWeight: 700, padding: "4px 10px", borderRadius: 999 }}>Draft</span>
+              </div>
+              {confirmDraftId === draft._id ? (
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                  <span style={{ fontSize: 13, color: "#374151" }}>Delete the draft {name}? This can't be undone.</span>
+                  <button type="button" onClick={() => deleteDraft(draft._id)} disabled={busy} style={{ ...smallButton, background: "#DC2626", borderColor: "#DC2626", color: "#fff" }}>
+                    {busy ? "Deleting..." : "Delete draft"}
+                  </button>
+                  <button type="button" onClick={() => setConfirmDraftId(null)} disabled={busy} style={smallButton}>
+                    Keep
+                  </button>
+                </div>
+              ) : (
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                  <Link to={`/create-space?draft=${draft._id}`} style={smallButton}>
+                    Continue
+                  </Link>
+                  <button type="button" onClick={() => setConfirmDraftId(draft._id)} style={{ ...smallButton, color: "#DC2626" }}>
+                    Delete
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
         {units.map((unit) => {
           const details = unit.unitDetails || {};
           const availability = unitAvailability(details);
