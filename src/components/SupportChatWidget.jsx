@@ -83,7 +83,13 @@ const RAISED_BOTTOM = 96;
 // window.dispatchEvent(new Event("vencome:open-chat")).
 const OPEN_CHAT_EVENT = "vencome:open-chat";
 
-function isHiddenPath(pathname) {
+// Signed-in people only get the bubble on these: elsewhere it covered page
+// controls (the Send button in a conversation), and their dashboard menu has
+// Support.
+const SUPPORT_PAGES = ["/help", "/help-center", "/help-support", "/contact", "/faq"];
+
+function isHiddenPath(pathname, signedIn) {
+  if (signedIn && !SUPPORT_PAGES.includes(pathname)) return true;
   return HIDDEN_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix));
 }
 
@@ -171,7 +177,7 @@ export default function SupportChatWidget() {
     setDragXY(null);
   };
 
-  const hidden = isHiddenPath(location.pathname);
+  const hidden = isHiddenPath(location.pathname, Boolean(user));
   const raised = RAISED_PREFIXES.some((prefix) => location.pathname.startsWith(prefix));
   const shownPos = raised ? { ...pos, bottom: Math.max(pos.bottom, RAISED_BOTTOM) } : pos;
 
@@ -185,7 +191,9 @@ export default function SupportChatWidget() {
   // (e.g. "Contact VenCome to end lease" in My Bookings). Leaving for a
   // hidden page closes it, so it never covers that page uninvited.
   useEffect(() => {
-    if (isHiddenPath(location.pathname)) setOpen(false);
+    if (hidden) setOpen(false);
+    // Only on a page change: a chat opened on purpose stays open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname]);
 
   // A small "Need help?" nudge next to the closed bubble, shown once per
