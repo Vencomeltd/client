@@ -5,29 +5,6 @@ import apiFetch from "../utils/apiClient";
 import { initSocket } from "../utils/socket";
 import { useAuth } from "../context/AuthContext";
 
-// Movable bubble: it could cover page controls (e.g. "Book now" on mobile),
-// so visitors can drag it; on release it snaps to the nearer side at that
-// height. Remembered per device.
-const CHAT_POS_KEY = "vencome_chat_position";
-const BUBBLE = 56; // bubble diameter, px
-const SIDE_GAP = 24; // distance from the left/right edge
-const EDGE = 16; // minimum distance from any viewport edge
-const DRAG_THRESHOLD = 6; // px of movement before a press counts as a drag
-const clampTo = (value, min, max) => Math.min(Math.max(value, min), max);
-const clampBottom = (bottom) =>
-  clampTo(bottom, EDGE, (typeof window === "undefined" ? 800 : window.innerHeight) - BUBBLE - EDGE);
-
-// Open the panel above the bubble, or below it when the bubble sits too
-// high for the panel to fit above. Client-only (panel renders when open).
-function panelPlacement(pos) {
-  const spaceAbove = window.innerHeight - pos.bottom - BUBBLE - 12 - EDGE;
-  const spaceBelow = pos.bottom - 12 - EDGE;
-  if (spaceAbove >= 320 || spaceAbove >= spaceBelow) {
-    return { bottom: pos.bottom + BUBBLE + 12, maxHeight: spaceAbove };
-  }
-  return { top: window.innerHeight - pos.bottom + 12, maxHeight: spaceBelow };
-}
-
 const WHATSAPP_NUMBER = "447878427090";
 const WHATSAPP_URL = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Hi, I need help with VenCome")}`;
 
@@ -76,9 +53,6 @@ const HIDDEN_PREFIXES = [
   "/support/tickets",
 ];
 
-// The listing wizard has a sticky Continue bar at the bottom: sit above it.
-const RAISED_PREFIXES = ["/create-space", "/edit-space", "/host/create"];
-const RAISED_BOTTOM = 96;
 // Anywhere on the site can open the chat with
 // window.dispatchEvent(new Event("vencome:open-chat")).
 const OPEN_CHAT_EVENT = "vencome:open-chat";
@@ -98,82 +72,9 @@ export default function SupportChatWidget() {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [unread, setUnread] = useState(false);
-  const [showGreeting, setShowGreeting] = useState(false);
   const bottomRef = useRef(null);
-  const [pos, setPos] = useState({ side: "right", bottom: SIDE_GAP });
-  const [dragXY, setDragXY] = useState(null);
-  const dragRef = useRef(null);
-  const suppressClickRef = useRef(false);
-
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(CHAT_POS_KEY) || "null");
-      if (saved && (saved.side === "left" || saved.side === "right") && Number.isFinite(saved.bottom)) {
-        setPos({ side: saved.side, bottom: clampBottom(saved.bottom) });
-      }
-    } catch {
-      // Storage unavailable -- keep the default corner.
-    }
-    const onResize = () => setPos((p) => ({ ...p, bottom: clampBottom(p.bottom) }));
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-
-  const handlePointerDown = (e) => {
-    if (e.button !== 0) return;
-    suppressClickRef.current = false;
-    const rect = e.currentTarget.getBoundingClientRect();
-    dragRef.current = {
-      startX: e.clientX,
-      startY: e.clientY,
-      offsetX: e.clientX - rect.left,
-      offsetY: e.clientY - rect.top,
-      moved: false,
-    };
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-
-  const dragPoint = (e, d) => ({
-    x: clampTo(e.clientX - d.offsetX, EDGE, window.innerWidth - BUBBLE - EDGE),
-    y: clampTo(e.clientY - d.offsetY, EDGE, window.innerHeight - BUBBLE - EDGE),
-  });
-
-  const handlePointerMove = (e) => {
-    const d = dragRef.current;
-    if (!d) return;
-    if (!d.moved && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < DRAG_THRESHOLD) return;
-    d.moved = true;
-    setDragXY(dragPoint(e, d));
-  };
-
-  const handlePointerUp = (e) => {
-    const d = dragRef.current;
-    dragRef.current = null;
-    if (!d?.moved) return;
-    // The click that follows a drag must not open/close the chat.
-    suppressClickRef.current = true;
-    const { x, y } = dragPoint(e, d);
-    const next = {
-      side: x + BUBBLE / 2 < window.innerWidth / 2 ? "left" : "right",
-      bottom: clampBottom(window.innerHeight - y - BUBBLE),
-    };
-    setPos(next);
-    setDragXY(null);
-    try {
-      localStorage.setItem(CHAT_POS_KEY, JSON.stringify(next));
-    } catch {
-      // Storage unavailable -- position just won't persist.
-    }
-  };
-
-  const handlePointerCancel = () => {
-    dragRef.current = null;
-    setDragXY(null);
-  };
 
   const hidden = isHiddenPath(location.pathname);
-  const raised = RAISED_PREFIXES.some((prefix) => location.pathname.startsWith(prefix));
-  const shownPos = raised ? { ...pos, bottom: Math.max(pos.bottom, RAISED_BOTTOM) } : pos;
 
   useEffect(() => {
     const openChat = () => setOpen(true);
@@ -187,21 +88,6 @@ export default function SupportChatWidget() {
   useEffect(() => {
     if (isHiddenPath(location.pathname)) setOpen(false);
   }, [location.pathname]);
-
-  // A small "Need help?" nudge next to the closed bubble, shown once per
-  // browser session (sessionStorage) after a short delay so it doesn't
-  // flash in before the page has settled.
-  useEffect(() => {
-    if (open || hidden) return;
-    if (sessionStorage.getItem("vencome_support_greeting_seen")) return;
-    const timer = setTimeout(() => setShowGreeting(true), 1500);
-    return () => clearTimeout(timer);
-  }, [open, hidden]);
-
-  const dismissGreeting = () => {
-    setShowGreeting(false);
-    sessionStorage.setItem("vencome_support_greeting_seen", "1");
-  };
 
   // Check for a still-open ticket once logged in, regardless of panel state,
   // so we can join its socket room and surface the unread badge even closed.
@@ -305,103 +191,34 @@ export default function SupportChatWidget() {
 
   return (
     <>
-      {showGreeting && !open && !dragXY && (
+      {/* A tab peeking from the right edge, halfway down, so it never sits on
+          a page's own buttons. Hover or keyboard focus slides it fully out. */}
+      {!open && (
         <button
           type="button"
-          onClick={() => {
-            dismissGreeting();
-            setOpen(true);
-          }}
-          style={{
-            position: "fixed",
-            bottom: shownPos.bottom + 12,
-            [pos.side]: 88,
-            zIndex: 999,
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            background: "#fff",
-            border: "none",
-            borderRadius: 999,
-            padding: "10px 14px 10px 16px",
-            boxShadow: "0 8px 24px rgba(0,0,0,0.15)",
-            cursor: "pointer",
-          }}
+          onClick={() => setOpen(true)}
+          aria-label="Open support chat"
+          title="Need help?"
+          className="fixed right-0 top-1/2 z-[1000] flex h-14 w-14 -translate-y-1/2 translate-x-[60%] cursor-pointer items-center justify-start rounded-full border-0 bg-[#0A1628] pl-[7px] shadow-[0_8px_24px_rgba(10,22,40,0.35)] transition-[translate,padding] duration-200 hover:translate-x-[-12px] hover:justify-center hover:pl-0 focus-visible:translate-x-[-12px] focus-visible:justify-center focus-visible:pl-0"
         >
-          <span style={{ fontSize: 13, fontWeight: 600, color: "#111827", whiteSpace: "nowrap" }}>Need help? 👋</span>
-          <span
-            role="button"
-            aria-label="Dismiss"
-            onClick={(e) => {
-              e.stopPropagation();
-              dismissGreeting();
-            }}
-            style={{ display: "flex", color: "#9CA3AF", padding: 2 }}
-          >
-            <X size={13} />
-          </span>
+          <MessageCircle size={22} color="#fff" />
+          {unread && (
+            <span className="absolute left-0 top-0 h-3 w-3 rounded-full border-2 border-white bg-[#DC2626]" />
+          )}
         </button>
       )}
-
-      <button
-        type="button"
-        onClick={() => {
-          if (suppressClickRef.current) {
-            suppressClickRef.current = false;
-            return;
-          }
-          dismissGreeting();
-          setOpen((o) => !o);
-        }}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerCancel}
-        aria-label={open ? "Close support chat" : "Open support chat"}
-        title="Drag to move"
-        style={{
-          position: "fixed",
-          ...(dragXY ? { left: dragXY.x, top: dragXY.y } : { [pos.side]: SIDE_GAP, bottom: shownPos.bottom }),
-          touchAction: "none",
-          width: BUBBLE,
-          height: BUBBLE,
-          borderRadius: "50%",
-          background: "#0A1628",
-          border: "none",
-          cursor: dragXY ? "grabbing" : "pointer",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          boxShadow: "0 8px 24px rgba(10,22,40,0.35)",
-          zIndex: 1000,
-        }}
-      >
-        {open ? <X size={22} color="#fff" /> : <MessageCircle size={24} color="#fff" />}
-        {!open && unread && (
-          <span
-            style={{
-              position: "absolute",
-              top: 2,
-              right: 2,
-              width: 12,
-              height: 12,
-              borderRadius: "50%",
-              background: "#DC2626",
-              border: "2px solid #fff",
-            }}
-          />
-        )}
-      </button>
 
       {open && (
         <div
           style={{
             position: "fixed",
-            [pos.side]: SIDE_GAP,
-            ...panelPlacement(shownPos),
+            right: 16,
+            top: "50%",
+            transform: "translateY(-50%)",
             width: 360,
             maxWidth: "calc(100vw - 32px)",
             height: 480,
+            maxHeight: "calc(100vh - 32px)",
             background: "#fff",
             borderRadius: 16,
             boxShadow: "0 16px 48px rgba(0,0,0,0.18)",
@@ -429,6 +246,14 @@ export default function SupportChatWidget() {
               </p>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Close support chat"
+                style={{ display: "flex", order: 1, background: "none", border: "none", color: "#fff", cursor: "pointer" }}
+              >
+                <X size={18} />
+              </button>
               <a
                 href={WHATSAPP_URL}
                 target="_blank"
