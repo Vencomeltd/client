@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { GoogleLogin } from "@react-oauth/google";
 import { Building2, Check, ChevronLeft, Eye, EyeOff, Loader2, Search } from "lucide-react";
@@ -40,6 +40,10 @@ function isValidEmail(value) {
 
 export default function AuthPage({ mode = "login" }) {
   const navigate = useNavigate();
+  // Set when a signed-out person opened a signed-in page (an email's "View
+  // message" button): they go back there once they're in. See PrivateRoute.
+  const cameFrom = useLocation().state?.from;
+  const returnTo = typeof cameFrom === "string" && /^\/(?!\/)/.test(cameFrom) ? cameFrom : "";
   const { updateUser } = useAuth();
   const [isMobile, setIsMobile] = useState(
     () => typeof window !== "undefined" && window.innerWidth < 640
@@ -221,6 +225,8 @@ export default function AuthPage({ mode = "login" }) {
     window.setTimeout(() => {
       if (goStraightToCreateSpace) {
         navigate("/create-space");
+      } else if (returnTo) {
+        navigate(returnTo, { replace: true });
       } else if (userIsHost) {
         navigate("/dashboard");
       } else {
@@ -1063,6 +1069,8 @@ export default function AuthPage({ mode = "login" }) {
                             window.setTimeout(() => {
                               if (goStraightToCreateSpace) {
                                 navigate("/create-space");
+                              } else if (returnTo) {
+                                navigate(returnTo, { replace: true });
                               } else if (userIsHost) {
                                 navigate("/dashboard");
                               } else {
@@ -1463,7 +1471,7 @@ export default function AuthPage({ mode = "login" }) {
                     type="button"
                     onClick={() =>
                       navigate(
-                        justSignedUpAsHost ? "/create-space" : role === "host" ? "/dashboard" : "/search"
+                        justSignedUpAsHost ? "/create-space" : returnTo || (role === "host" ? "/dashboard" : "/search")
                       )
                     }
                     style={{
