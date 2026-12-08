@@ -4,6 +4,7 @@ import Modal from "../components/Modal";
 import SiteContentSection from "../components/admin/SiteContentSection";
 import DocumentsSection from "../components/admin/DocumentsSection";
 import DataBackupsSection from "../components/admin/DataBackupsSection";
+import MessagesSection from "../components/admin/MessagesSection";
 import { initSocket } from "../utils/socket";
 import {
   AlertTriangle,
@@ -105,6 +106,12 @@ const NAV_ITEMS = [
     section: "support",
     group: "MANAGEMENT",
     icon: LifeBuoy,
+  },
+  {
+    label: "Messages",
+    section: "messages",
+    group: "MANAGEMENT",
+    icon: Mail,
   },
   {
     label: "Claims",
@@ -223,7 +230,7 @@ const ADMIN_ROLES = [
 // unknown/loading role) sees everything; team + settings stay full_admin-only.
 const ROLE_SECTIONS = {
   finance: ["overview", "analytics", "payments", "invoices", "commission"],
-  support: ["overview", "analytics", "users", "listings", "bookings", "disputes", "support", "claims", "leases", "communications"],
+  support: ["overview", "analytics", "users", "listings", "bookings", "disputes", "support", "messages", "claims", "leases", "communications"],
   content: ["overview", "analytics", "markets", "categories", "broadcast", "content", "seo-pages", "site-content"],
 };
 
@@ -240,6 +247,7 @@ const SECTION_TITLES = {
   payments: "Payments",
   disputes: "Disputes",
   support: "Support",
+  messages: "Messages",
   claims: "Claims",
   communications: "Communications",
   invoices: "Invoices",
@@ -9758,6 +9766,8 @@ export default function AdminDashboard() {
     );
   } else if (activeSection === "support") {
     sectionContent = <SupportTicketsSection onToast={showToast} myAdmin={myAdmin} />;
+  } else if (activeSection === "messages") {
+    sectionContent = <MessagesSection />;
   } else if (activeSection === "claims") {
     sectionContent = <ClaimsSection onToast={showToast} />;
   } else if (activeSection === "leases") {
