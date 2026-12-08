@@ -102,10 +102,13 @@ export default [
     route("availability/:id/availability", "pages/PropertyAvailability.jsx", { id: "availability-alt" }),
   ]),
 
+  layout("routes/layouts/create-space-route.jsx", [
+    route("create-space", "pages/CreateSpace.jsx", { id: "create-space-hostroute" }),
+  ]),
+
   layout("routes/layouts/host-route.jsx", [
     route("dashboard", "pages/Dashboard.jsx"),
     route("my-bookings", "pages/MyBookings.jsx"),
-    route("create-space", "pages/CreateSpace.jsx", { id: "create-space-hostroute" }),
     route("edit-space/:id", "pages/EditSpace.jsx"),
     route("my-listings", "pages/MyListings.jsx", { id: "my-listings-hostroute" }),
     route("property-availability", "pages/PropertyAvailability.jsx", { id: "property-availability-hostroute" }),

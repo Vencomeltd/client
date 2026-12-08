@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { GoogleLogin } from "@react-oauth/google";
 import { Building2, Check, ChevronLeft, Eye, EyeOff, Loader2, Search } from "lucide-react";
@@ -40,6 +40,10 @@ function isValidEmail(value) {
 
 export default function AuthPage({ mode = "login" }) {
   const navigate = useNavigate();
+  // Set when a signed-out person opened a signed-in page (an email's "View
+  // message" button): they go back there once they're in. See PrivateRoute.
+  const cameFrom = useLocation().state?.from;
+  const returnTo = typeof cameFrom === "string" && /^\/(?!\/)/.test(cameFrom) ? cameFrom : "";
   const { updateUser } = useAuth();
   const [isMobile, setIsMobile] = useState(
     () => typeof window !== "undefined" && window.innerWidth < 640
@@ -91,11 +95,6 @@ export default function AuthPage({ mode = "login" }) {
   }, [resendTimer, step]);
 
   const handleContinue = async () => {
-    if (!role) {
-      setEmailError("Please select an account type");
-      return;
-    }
-
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setEmailError("Please enter a valid email address");
       return;
@@ -132,6 +131,10 @@ export default function AuthPage({ mode = "login" }) {
   // random-password auto-signup this flow always used, just now with a
   // real name attached.
   const handleNameContinue = async () => {
+    if (!role) {
+      setFirstNameError("Please choose whether you want to find or list a space");
+      return;
+    }
     if (!firstName.trim()) {
       setFirstNameError("Please enter your first name");
       return;
@@ -221,6 +224,8 @@ export default function AuthPage({ mode = "login" }) {
     window.setTimeout(() => {
       if (goStraightToCreateSpace) {
         navigate("/create-space");
+      } else if (returnTo) {
+        navigate(returnTo, { replace: true });
       } else if (userIsHost) {
         navigate("/dashboard");
       } else {
@@ -418,6 +423,58 @@ export default function AuthPage({ mode = "login" }) {
           },
         ];
 
+  // Find or list: asked when creating an account, never when logging in.
+  const rolePicker = (
+        <div
+          style={{
+            display: "flex",
+            flexDirection: isMobile ? "column" : "row",
+            gap: 12,
+            marginBottom: 24,
+          }}
+        >
+          {roleOptions.map((option) => {
+            const RoleIcon = option.Icon;
+            return (
+            <button
+              key={option.id}
+              type="button"
+              onClick={() => setRole(option.id)}
+              style={{
+                flex: 1,
+                padding: "18px 12px",
+                borderRadius: 14,
+                border: "2px solid",
+                borderColor: role === option.id ? COLORS.blue : COLORS.border,
+                background: role === option.id ? "rgba(46,88,236,0.04)" : "white",
+                cursor: "pointer",
+                textAlign: "center",
+                transition: "all 0.15s ease",
+                fontFamily: "inherit",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
+                <RoleIcon size={24} color="#2E58EC" />
+              </div>
+              <div
+                style={{
+                  fontSize: 14,
+                  fontWeight: 700,
+                  color: COLORS.navy,
+                  marginBottom: 4,
+                }}
+              >
+                {option.title}
+              </div>
+              <div style={{ fontSize: 12, color: COLORS.grey, lineHeight: 1.4 }}>
+                {option.desc}
+              </div>
+            </button>
+            );
+          })}
+        </div>
+  );
+
   return (
     <div style={{ minHeight: "100vh", position: "relative" }}>
       <div
@@ -508,54 +565,7 @@ export default function AuthPage({ mode = "login" }) {
                     Welcome to VenCome
                   </div>
 
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: isMobile ? "column" : "row",
-                      gap: 12,
-                      marginBottom: 24,
-                    }}
-                  >
-                    {roleOptions.map((option) => {
-                      const RoleIcon = option.Icon;
-                      return (
-                      <button
-                        key={option.id}
-                        type="button"
-                        onClick={() => setRole(option.id)}
-                        style={{
-                          flex: 1,
-                          padding: "18px 12px",
-                          borderRadius: 14,
-                          border: "2px solid",
-                          borderColor: role === option.id ? COLORS.blue : COLORS.border,
-                          background: role === option.id ? "rgba(46,88,236,0.04)" : "white",
-                          cursor: "pointer",
-                          textAlign: "center",
-                          transition: "all 0.15s ease",
-                          fontFamily: "inherit",
-                        }}
-                      >
-                        <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
-                          <RoleIcon size={24} color="#2E58EC" />
-                        </div>
-                        <div
-                          style={{
-                            fontSize: 14,
-                            fontWeight: 700,
-                            color: COLORS.navy,
-                            marginBottom: 4,
-                          }}
-                        >
-                          {option.title}
-                        </div>
-                        <div style={{ fontSize: 12, color: COLORS.grey, lineHeight: 1.4 }}>
-                          {option.desc}
-                        </div>
-                      </button>
-                      );
-                    })}
-                  </div>
+                  {mode === "signup" ? rolePicker : null}
 
                   <div style={{ marginBottom: 16 }}>
                     <input
@@ -1063,6 +1073,8 @@ export default function AuthPage({ mode = "login" }) {
                             window.setTimeout(() => {
                               if (goStraightToCreateSpace) {
                                 navigate("/create-space");
+                              } else if (returnTo) {
+                                navigate(returnTo, { replace: true });
                               } else if (userIsHost) {
                                 navigate("/dashboard");
                               } else {
@@ -1142,6 +1154,7 @@ export default function AuthPage({ mode = "login" }) {
                     This is what guests and hosts will see on VenCome
                   </div>
 
+                  {rolePicker}
                   <div style={{ marginBottom: 16 }}>
                     <input
                       type="text"
@@ -1463,7 +1476,7 @@ export default function AuthPage({ mode = "login" }) {
                     type="button"
                     onClick={() =>
                       navigate(
-                        justSignedUpAsHost ? "/create-space" : role === "host" ? "/dashboard" : "/search"
+                        justSignedUpAsHost ? "/create-space" : returnTo || (role === "host" ? "/dashboard" : "/search")
                       )
                     }
                     style={{
