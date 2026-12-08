@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Loader2, Lock, ShieldCheck } from "lucide-react";
 
 const API = import.meta.env.VITE_API_URL;
 
 export default function AdminLogin() {
   const navigate = useNavigate();
+  // Where an email's admin button was heading before sign-in (see SignedInOnly).
+  const from = useLocation().state?.from;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
@@ -29,7 +31,7 @@ export default function AdminLogin() {
     localStorage.setItem("vencome_user", JSON.stringify(data.user));
     localStorage.setItem("token", data.token);
     localStorage.setItem("user", JSON.stringify(data.user));
-    navigate("/admin");
+    navigate(typeof from === "string" && /^\/admin(\?|$)/.test(from) ? from : "/admin");
   };
 
   const handleSubmit = async (e) => {

@@ -88,10 +88,11 @@ export default [
     route("support/tickets", "pages/MySupportTickets.jsx"),
     route("support/tickets/:id", "pages/SupportTicketThread.jsx"),
     route("host/create", "pages/CreateSpace.jsx", { id: "host-create-private" }),
+    // Guests and hosts: payment emails send guests here.
+    route("bookings/:id", "pages/BookingDetails.jsx"),
   ]),
 
   layout("routes/layouts/private-host.jsx", [
-    route("bookings/:id", "pages/BookingDetails.jsx"),
     route("host/listings", "pages/MyListings.jsx"),
     route("host/analytics", "pages/Analytics.jsx"),
     route("host/wallet", "pages/Wallet.jsx"),
