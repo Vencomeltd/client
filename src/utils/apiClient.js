@@ -33,7 +33,8 @@ const endSession = () => {
     // unreadable stored user: treat as a normal sign-in
   }
   SESSION_KEYS.forEach((key) => localStorage.removeItem(key));
-  window.location.href = isAdmin ? "/admin/login?reason=expired" : "/login";
+  const next = encodeURIComponent(window.location.pathname + window.location.search);
+  window.location.href = isAdmin ? "/admin/login?reason=expired" : `/login?next=${next}`;
 };
 
 const refreshAccessToken = async () => {

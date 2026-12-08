@@ -42,9 +42,13 @@ export default function AuthPage({ mode = "login" }) {
   const navigate = useNavigate();
   // Set when a signed-out person opened a signed-in page (an email's "View
   // message" button): they go back there once they're in. See PrivateRoute.
-  const cameFrom = useLocation().state?.from;
-  const returnTo = typeof cameFrom === "string" && /^\/(?!\/)/.test(cameFrom) ? cameFrom : "";
-  const { updateUser } = useAuth();
+  // `?next=` is the same thing after a full page load (an ended session).
+  const location = useLocation();
+  const cameFrom = location.state?.from || new URLSearchParams(location.search).get("next");
+  // Only a path on this site: no "//host" or "/\host" tricks.
+  const returnTo =
+    typeof cameFrom === "string" && /^\/(?![/\\])[^\t\r\n]*$/.test(cameFrom) ? cameFrom : "";
+  const { user, loading, updateUser } = useAuth();
   const [isMobile, setIsMobile] = useState(
     () => typeof window !== "undefined" && window.innerWidth < 640
   );
@@ -74,6 +78,17 @@ export default function AuthPage({ mode = "login" }) {
   const [isNewAccount, setIsNewAccount] = useState(false);
   const [justSignedUpAsHost, setJustSignedUpAsHost] = useState(false);
   const otpRefs = useRef([]);
+
+  // Already signed in: don't ask again. Checked once, so it never competes
+  // with the redirect after signing in on this page.
+  const checkedSignedIn = useRef(false);
+  useEffect(() => {
+    if (loading || checkedSignedIn.current) return;
+    checkedSignedIn.current = true;
+    if (mode === "login" && user) {
+      navigate(returnTo || (user.isHost ? "/dashboard" : "/customer/dashboard"), { replace: true });
+    }
+  }, [loading, user, mode, returnTo, navigate]);
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 640);

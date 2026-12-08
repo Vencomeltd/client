@@ -1,10 +1,13 @@
 import { Outlet } from "react-router-dom";
 import { HostRoute } from "../../components/ProtectedRoute";
+import SignedInOnly from "../../components/SignedInOnly";
 
 export default function HostRouteLayout() {
   return (
-    <HostRoute>
-      <Outlet />
-    </HostRoute>
+    <SignedInOnly>
+      <HostRoute>
+        <Outlet />
+      </HostRoute>
+    </SignedInOnly>
   );
 }

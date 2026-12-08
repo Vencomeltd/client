@@ -14,7 +14,10 @@ export default function PrivateRoute({
   // literal here on every render kept re-triggering navigate() while the
   // redirect was in flight -- causing a render loop. Keep it stable across
   // re-renders unless the path actually changes.
-  const redirectState = useMemo(() => ({ from: location.pathname }), [location.pathname]);
+  const redirectState = useMemo(
+    () => ({ from: location.pathname + location.search }),
+    [location.pathname, location.search]
+  );
 
   if (loading) return null;
 
