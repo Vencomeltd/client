@@ -85,10 +85,10 @@ export default function AuthPage({ mode = "login" }) {
   useEffect(() => {
     if (loading || checkedSignedIn.current) return;
     checkedSignedIn.current = true;
-    if (mode === "login" && user) {
+    if (user) {
       navigate(returnTo || (user.isHost ? "/dashboard" : "/customer/dashboard"), { replace: true });
     }
-  }, [loading, user, mode, returnTo, navigate]);
+  }, [loading, user, returnTo, navigate]);
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 640);
@@ -238,13 +238,13 @@ export default function AuthPage({ mode = "login" }) {
 
     window.setTimeout(() => {
       if (goStraightToCreateSpace) {
-        navigate("/create-space");
+        navigate("/create-space", { replace: true });
       } else if (returnTo) {
         navigate(returnTo, { replace: true });
       } else if (userIsHost) {
-        navigate("/dashboard");
+        navigate("/dashboard", { replace: true });
       } else {
-        navigate("/customer/dashboard");
+        navigate("/customer/dashboard", { replace: true });
       }
     }, 1500);
   };
@@ -1087,13 +1087,13 @@ export default function AuthPage({ mode = "login" }) {
 
                             window.setTimeout(() => {
                               if (goStraightToCreateSpace) {
-                                navigate("/create-space");
+                                navigate("/create-space", { replace: true });
                               } else if (returnTo) {
                                 navigate(returnTo, { replace: true });
                               } else if (userIsHost) {
-                                navigate("/dashboard");
+                                navigate("/dashboard", { replace: true });
                               } else {
-                                navigate("/customer/dashboard");
+                                navigate("/customer/dashboard", { replace: true });
                               }
                             }, 1500);
                           } catch (err) {
@@ -1491,7 +1491,8 @@ export default function AuthPage({ mode = "login" }) {
                     type="button"
                     onClick={() =>
                       navigate(
-                        justSignedUpAsHost ? "/create-space" : returnTo || (role === "host" ? "/dashboard" : "/search")
+                        justSignedUpAsHost ? "/create-space" : returnTo || (role === "host" ? "/dashboard" : "/search"),
+                        { replace: true }
                       )
                     }
                     style={{

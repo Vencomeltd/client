@@ -785,6 +785,11 @@ export default function CreateSpace() {
       const data = await res.json();
       const savedForm = data.draft.formData || {};
       setForm({ ...defaultState, ...savedForm });
+      // Older drafts only kept the first category.
+      setSelectedCategoryIds(savedForm.categoryIds || (savedForm.category ? [savedForm.category] : []));
+      setSelectedSubcategoryNames(
+        savedForm.subcategoryNames || (savedForm.subcategoryName ? [savedForm.subcategoryName] : [])
+      );
       if (savedForm.bufferBefore) setBufferBefore(savedForm.bufferBefore);
       if (savedForm.bufferAfter) setBufferAfter(savedForm.bufferAfter);
       setDraftId(data.draft._id);
@@ -1287,7 +1292,12 @@ export default function CreateSpace() {
       formData.append(
         "features",
         JSON.stringify({
-          capacity: parseInt(form.capacity) || 0,
+          // A host who only filled "Seat Capacity" means the same thing.
+          capacity: parseInt(form.capacity) || parseInt(form.seatCapacity) || 0,
+          seatCapacity: parseInt(form.seatCapacity) || 0,
+          sizeSQM: parseFloat(form.sizeSQM) || 0,
+          restrooms: parseInt(form.restrooms) || 0,
+          wifi: !!form.wifi,
           amenities: form.amenities || [],
           houseRules: form.houseRules || "",
         })
@@ -1501,6 +1511,8 @@ export default function CreateSpace() {
           images: mergedImages,
           leaseAgreement: mergedLease,
           video: mergedVideo,
+          categoryIds: selectedCategoryIds,
+          subcategoryNames: selectedSubcategoryNames,
           bufferBefore: effectiveBufferBefore,
           bufferAfter: effectiveBufferAfter,
         },

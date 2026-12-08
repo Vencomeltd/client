@@ -36,6 +36,23 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
   const [building, setBuilding] = useState(null);
   // A room of a building: its building and its own details (null otherwise).
   const [room, setRoom] = useState(null);
+  const [allCategories, setAllCategories] = useState([]);
+
+  useEffect(() => {
+    fetch(`${import.meta.env.VITE_API_URL}/categories`)
+      .then((res) => res.json())
+      .then((data) => setAllCategories(data.categories || (Array.isArray(data) ? data : [])))
+      .catch((err) => console.error("Failed to load categories:", err));
+  }, []);
+
+  const toggleCategory = (categoryId) =>
+    setFormData((prev) => {
+      const next = prev.categoryIds.includes(categoryId)
+        ? prev.categoryIds.filter((x) => x !== categoryId)
+        : [...prev.categoryIds, categoryId];
+      // A listing always sits under at least one category.
+      return next.length ? { ...prev, categoryIds: next } : prev;
+    });
 
   const [calendarUrl, setCalendarUrl] = useState("");
   const [calendarSavedUrl, setCalendarSavedUrl] = useState("");
@@ -50,6 +67,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
     description: "",
     whatsIncluded: "",
     category: "",
+    categoryIds: [],
     address: "",
     city: "",
     country: "",
@@ -153,6 +171,9 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
           description: p.description || "",
           whatsIncluded: p.whatsIncluded || "",
           category: p.category?._id || p.category || "",
+          categoryIds: (p.categories?.length ? p.categories : [p.category])
+            .map((c) => c?._id || c)
+            .filter(Boolean),
           address: p.location?.address || "",
           city: p.location?.city || "",
           country: p.location?.country || "",
@@ -355,6 +376,9 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
         })
       );
       payload.append("subcategory", formData.subcategory || "");
+      if (!room && formData.categoryIds.length) {
+        payload.append("categories", JSON.stringify(formData.categoryIds));
+      }
       payload.append(
         "deposit",
         JSON.stringify({
@@ -1877,6 +1901,52 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
           ) : null}
         </div>
         </>)}
+
+        {!room && allCategories.length > 0 && (
+        <div
+          style={{
+            background: "#fff",
+            borderRadius: "16px",
+            border: "1px solid #E5E7EB",
+            padding: "24px",
+            marginBottom: "16px",
+          }}
+        >
+          <h3 style={{ fontSize: "16px", fontWeight: "700", color: "#0A1628", marginBottom: "6px" }}>
+            Categories
+          </h3>
+          <p style={{ fontSize: "12px", color: "#6B7280", marginBottom: "16px" }}>
+            Pick every category that fits your space.
+          </p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+            {allCategories
+              .filter((cat) => cat.name !== "Other / Custom" || formData.categoryIds.includes(cat._id))
+              .map((cat) => {
+                const selected = formData.categoryIds.includes(cat._id);
+                return (
+                  <button
+                    key={cat._id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => toggleCategory(cat._id)}
+                    style={{
+                      padding: "8px 16px",
+                      borderRadius: "9999px",
+                      fontSize: "13px",
+                      fontWeight: "600",
+                      border: selected ? "1.5px solid #0A1628" : "1.5px solid #E5E7EB",
+                      background: selected ? "#0A1628" : "#fff",
+                      color: selected ? "#fff" : "#111827",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {cat.name}
+                  </button>
+                );
+              })}
+          </div>
+        </div>
+        )}
 
         {!room && (
         <div
