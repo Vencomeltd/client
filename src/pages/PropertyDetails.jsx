@@ -415,7 +415,7 @@ const normalizePropertyData = (property) => {
       property.features?.capacity ||
       property.features?.maxGuests ||
       property.features?.seatCapacity ||
-      1,
+      0, // unknown: show nothing rather than "Up to 1 person"
     rating,
     reviewCount,
     badge: property.bookingSettings?.instantBook ? "Instant Book" : "Request to Book",
