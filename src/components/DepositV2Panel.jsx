@@ -131,7 +131,11 @@ export default function DepositV2Panel({ booking, isHost, onUpdate, showToast })
     try {
       const formData = new FormData();
       formData.append("file", file);
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/upload`, { method: "POST", body: formData });
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/upload`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${localStorage.getItem("vencome_token")}` },
+        body: formData,
+      });
       const data = await res.json();
       if (!res.ok || !data.url) throw new Error();
       setPhotoUrl(data.url);
