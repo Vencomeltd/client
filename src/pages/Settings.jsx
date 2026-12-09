@@ -463,7 +463,7 @@ export default function Settings() {
     }
   };
 
-  // Emails a one-time code to the account (the same code flow as "Forgot password").
+  // Emails a reset link and one-time code (the same flow as "Forgot password").
   const handleSendPasswordCode = async () => {
     if (!user?.email) return;
     setSendingCode(true);
@@ -471,7 +471,7 @@ export default function Settings() {
       const res = await apiFetch("/auth/forgot-password", { method: "POST", body: JSON.stringify({ email: user.email }) });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Couldn't send the code");
       setCodeSent(true);
-      toast.success(`We emailed a code to ${user.email}`);
+      toast.success(`We emailed a reset link to ${user.email}`);
     } catch (err) {
       toast.error(err.message || "Couldn't send the code");
     } finally {
@@ -783,7 +783,7 @@ export default function Settings() {
                 {useEmailCode ? (
                   <div style={{ background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 10, padding: 14 }}>
                     <p style={{ margin: 0, fontSize: 13, color: "#1E3A8A" }}>
-                      Signed in with an emailed code and never set a password? We'll email a code to <strong>{user?.email}</strong>. Enter it below to set your password.
+                      Signed in with an emailed code and never set a password? We'll email a reset link to <strong>{user?.email}</strong>. Open the link, or enter the code from that email below.
                     </p>
                     <button
                       type="button"
@@ -791,7 +791,7 @@ export default function Settings() {
                       disabled={sendingCode}
                       style={{ marginTop: 10, background: "#0A1628", color: "#fff", border: "none", borderRadius: 8, padding: "9px 14px", fontSize: 13, fontWeight: 600, cursor: sendingCode ? "not-allowed" : "pointer", opacity: sendingCode ? 0.7 : 1 }}
                     >
-                      {sendingCode ? "Sending..." : codeSent ? "Send the code again" : "Email me a code"}
+                      {sendingCode ? "Sending..." : codeSent ? "Send it again" : "Email me a reset link"}
                     </button>
                   </div>
                 ) : null}
@@ -819,7 +819,7 @@ export default function Settings() {
                   onClick={() => { setUseEmailCode((current) => !current); setEmailCode(""); setCodeSent(false); }}
                   style={{ background: "none", border: "none", padding: 0, textAlign: "left", color: "#305CDE", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
                 >
-                  {useEmailCode ? "I know my current password" : "Don't have a current password? Use an emailed code instead"}
+                  {useEmailCode ? "I know my current password" : "Don't have your current password? Email me a reset link"}
                 </button>
                 {saveBtn(handlePasswordSave)}
               </div>

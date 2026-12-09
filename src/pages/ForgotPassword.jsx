@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, Loader2 } from "lucide-react";
 import { apiFetch } from "../utils/api";
@@ -74,6 +75,18 @@ export default function ForgotPassword() {
   const [resendMessage, setResendMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const otpRefs = useRef([]);
+  const [linkToken, setLinkToken] = useState("");
+
+  // Arrived from the emailed link: go straight to choosing a password. The
+  // token is taken out of the address bar so it is not left in history.
+  const { hash, pathname } = useLocation();
+  useEffect(() => {
+    const token = new URLSearchParams(hash.slice(1)).get("token");
+    if (!token) return;
+    setLinkToken(token);
+    setStep(3);
+    navigate(pathname, { replace: true });
+  }, [hash, pathname, navigate]);
 
   const handleEmailSubmit = async () => {
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -142,8 +155,9 @@ export default function ForgotPassword() {
       await apiFetch({
         endpoint: "/auth/reset-password",
         method: "POST",
-        body: { resetToken, password, confirmPassword },
+        body: { ...(linkToken ? { linkToken } : { resetToken }), password, confirmPassword },
       });
+      toast.success("Your password has been updated.");
       navigate("/login");
     } catch (err) {
       setPasswordError(err.message || "Something went wrong");
@@ -225,7 +239,7 @@ export default function ForgotPassword() {
                     Forgot your password?
                   </div>
                   <div style={{ fontSize: 14, color: COLORS.grey, textAlign: "center", marginBottom: 28 }}>
-                    Enter your email and we'll send you a code to reset it
+                    Enter your email and we'll send you a link to reset it
                   </div>
 
                   <div style={{ marginBottom: 16 }}>
@@ -248,7 +262,7 @@ export default function ForgotPassword() {
                     disabled={loading}
                     style={{ ...primaryButtonStyle(loading), marginBottom: 20 }}
                   >
-                    {loading ? <Spinner /> : "Send Code"}
+                    {loading ? <Spinner /> : "Send Reset Link"}
                   </button>
 
                   <p style={{ fontSize: 13, color: COLORS.grey, textAlign: "center" }}>
@@ -294,13 +308,13 @@ export default function ForgotPassword() {
                     Check your email
                   </div>
                   <div style={{ fontSize: 14, color: COLORS.grey, textAlign: "center" }}>
-                    We sent a 6-digit code to
+                    We sent a reset link and a 6-digit code to
                   </div>
                   <div style={{ fontSize: 14, color: COLORS.navy, fontWeight: 700, textAlign: "center", marginTop: 6, marginBottom: 8 }}>
                     {email}
                   </div>
                   <div style={{ fontSize: 12, color: COLORS.grey, textAlign: "center" }}>
-                    The code expires in 10 minutes. Can't find it? Check your spam folder.
+                    Open the link in the email, or enter the code below (it expires in 10 minutes). Can't find it? Check your spam folder.
                   </div>
 
                   <div style={{ display: "flex", gap: 10, justifyContent: "center", margin: "24px 0" }}>
@@ -423,6 +437,21 @@ export default function ForgotPassword() {
                   >
                     {loading ? <Spinner /> : "Reset Password"}
                   </button>
+                  {linkToken ? (
+                    <p style={{ textAlign: "center", marginTop: 16 }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLinkToken("");
+                          setPasswordError("");
+                          setStep(1);
+                        }}
+                        style={{ border: "none", background: "none", padding: 0, cursor: "pointer", color: COLORS.blue, fontWeight: 600, fontSize: 13, fontFamily: "inherit" }}
+                      >
+                        Send me a new link
+                      </button>
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
             </motion.div>
