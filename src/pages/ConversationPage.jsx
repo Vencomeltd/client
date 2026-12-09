@@ -207,10 +207,11 @@ export default function ConversationPage() {
         )}
 
         {messages.map((msg) => {
-          const isMe = msg.sender?._id === currentUser._id ||
+          // A VenCome message has no sender, so it is never "mine".
+          const isMe = !msg.fromVenCome && (msg.sender?._id === currentUser._id ||
             msg.sender?._id === currentUser.id ||
             msg.sender === currentUser._id ||
-            msg.sender === currentUser.id;
+            msg.sender === currentUser.id);
 
           return (
             <div
@@ -222,16 +223,21 @@ export default function ConversationPage() {
             >
               <div style={{
                 maxWidth: "70%",
-                background: isMe ? "#0A1628" : "#fff",
+                background: isMe ? "#0A1628" : msg.fromVenCome ? "#EFF6FF" : "#fff",
                 color: isMe ? "#fff" : "#111827",
                 borderRadius: isMe ? "18px 18px 4px 18px" : "18px 18px 18px 4px",
                 padding: "12px 16px",
                 fontSize: "14px",
                 lineHeight: "1.5",
-                border: isMe ? "none" : "1px solid #E5E7EB",
+                border: isMe ? "none" : msg.fromVenCome ? "1px solid #BFDBFE" : "1px solid #E5E7EB",
                 whiteSpace: "pre-wrap",
                 wordBreak: "break-word",
               }}>
+                {msg.fromVenCome && (
+                  <div style={{ fontSize: "12px", fontWeight: 700, color: "#1D4ED8", marginBottom: "4px" }}>
+                    VenCome{msg.automated ? " · Automatic reply" : ""}
+                  </div>
+                )}
                 {msg.text}
                 <div style={{
                   fontSize: "11px",

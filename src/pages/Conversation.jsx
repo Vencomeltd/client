@@ -132,11 +132,12 @@ const Conversation = () => {
           <div
             key={msg._id}
             className={`w-fit max-w-[60%] break-words p-2 rounded-lg ${
-              msg.sender._id === user?._id
+              msg.sender?._id === user?._id && !msg.fromVenCome
                 ? "ml-auto bg-primary text-white"
                 : "bg-gray-100"
             }`}
           >
+            {msg.fromVenCome && <div className="text-xs font-bold">VenCome</div>}
             {msg.text}
             <div className="text-xs text-gray-400 mt-1">
               {new Date(msg.createdAt).toLocaleTimeString([], {
