@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, FileText, Folder, FolderPlus, Search, Upload } from "lucide-react";
+import WebsiteUploads from "./WebsiteUploads";
 
 // Admin -> Documents (build spec section 9.1): one place for every project
 // document. Folders, drag-and-drop upload (50 MB per file), rename, move,
@@ -20,7 +21,34 @@ const formatSize = (bytes) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1
 const personName = (user) => (user ? user.displayName || [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email : "Automatic");
 const MAX_BYTES = 50 * 1024 * 1024;
 
+const TABS = [
+  ["team", "Team documents"],
+  ["website", "Website uploads"],
+];
+
 export default function DocumentsSection({ onToast }) {
+  const [tab, setTab] = useState("team");
+  return (
+    <>
+      <div className="mb-5 flex gap-5 border-b border-[#E5E7EB]">
+        {TABS.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => setTab(value)}
+            aria-pressed={tab === value}
+            className={`-mb-px border-b-2 pb-2 text-[14px] font-semibold ${tab === value ? "border-[#305CDE] text-[#0A1628]" : "border-transparent text-[#6B7280]"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === "team" ? <TeamDocuments onToast={onToast} /> : <WebsiteUploads />}
+    </>
+  );
+}
+
+function TeamDocuments({ onToast }) {
   const [folder, setFolder] = useState("");
   const [query, setQuery] = useState("");
   const [data, setData] = useState({ folders: [], documents: [] });
