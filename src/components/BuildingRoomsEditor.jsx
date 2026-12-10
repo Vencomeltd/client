@@ -25,10 +25,13 @@ const BADGE = {
   available: { background: "#DCFCE7", color: "#166534" },
   available_from: { background: "rgba(48,92,222,0.1)", color: "#305CDE" },
   let: { background: "#FEF3C7", color: "#92400E" },
+  hidden: { background: "#E5E7EB", color: "#374151" },
 };
 
-export default function BuildingRoomsEditor({ buildingId, initialUnits }) {
+export default function BuildingRoomsEditor({ buildingId, initialUnits, initialHidden = [] }) {
   const [units, setUnits] = useState(initialUnits);
+  // Unpublished rooms: kept, but guests can't see or book them.
+  const [hidden, setHidden] = useState(initialHidden);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [importing, setImporting] = useState(false);
@@ -76,7 +79,11 @@ export default function BuildingRoomsEditor({ buildingId, initialUnits }) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || data.message || "Couldn't refresh the rooms");
     setUnits((data.property || data).units || []);
+    setHidden((data.property || data).hiddenUnits || []);
   };
+
+  const setPublished = (unit, isActive) =>
+    run(unit._id, () => apiFetch(`/properties/${unit._id}/status`, { method: "PATCH", body: JSON.stringify({ isActive }) }));
 
   // Runs one API call for a room, then refreshes the list.
   const run = async (busy, call) => {
@@ -115,10 +122,10 @@ export default function BuildingRoomsEditor({ buildingId, initialUnits }) {
         <div>
           <h3 style={{ fontSize: 16, fontWeight: 700, color: "#0A1628", margin: 0 }}>Rooms</h3>
           <p style={{ fontSize: 13, color: "#6B7280", margin: "4px 0 0" }}>
-            {units.length} of {MAX_UNITS} rooms published{drafts.length ? `, ${drafts.length} saved as draft` : ""}. Each room is a listing of its own that guests book directly; it uses the building's photos unless you add some to the room.
+            {units.length} of {MAX_UNITS} rooms published{hidden.length ? `, ${hidden.length} unpublished` : ""}{drafts.length ? `, ${drafts.length} saved as draft` : ""}. Each room is a listing of its own that guests book directly; it uses the building's photos unless you add some to the room.
           </p>
         </div>
-        {units.length >= MAX_UNITS ? null : (
+        {units.length + hidden.length >= MAX_UNITS ? null : (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
             <button type="button" onClick={() => setImporting(true)} disabled={importing} style={{ ...smallButton, padding: "8px 16px" }}>
               Import rooms from a spreadsheet
@@ -137,8 +144,8 @@ export default function BuildingRoomsEditor({ buildingId, initialUnits }) {
 
       {units.length === 0 ? (
         <p style={{ color: "#92400E", fontSize: 13, background: "#FEF3C7", padding: "10px 14px", borderRadius: 8, margin: "0 0 12px" }}>
-          {drafts.length
-            ? "Guests can't see this building yet. Publish one of the draft rooms below to make it visible."
+          {drafts.length || hidden.length
+            ? "Guests can't see this building yet. Publish one of the rooms below to make it visible."
             : "Add a room to make this building visible. Guests can't see a building until it has a room."}
         </p>
       ) : null}
@@ -185,9 +192,11 @@ export default function BuildingRoomsEditor({ buildingId, initialUnits }) {
             </div>
           );
         })}
-        {units.map((unit) => {
+        {[...units, ...hidden.map((room) => ({ ...room, isHidden: true }))].map((unit) => {
           const details = unit.unitDetails || {};
-          const availability = unitAvailability(details);
+          const availability = unit.isHidden
+            ? { ...unitAvailability(details), key: "hidden", label: "Unpublished" }
+            : unitAvailability(details);
           const price = unitPriceDisplay(unit);
           const busy = busyId === unit._id;
 
@@ -221,8 +230,13 @@ export default function BuildingRoomsEditor({ buildingId, initialUnits }) {
                   <Link to={`/edit-space/${unit._id}`} style={smallButton}>
                     Edit
                   </Link>
-                  <button type="button" onClick={() => setLet(unit, availability.key !== "let")} disabled={busy} style={smallButton}>
-                    {busy ? "Saving..." : availability.key === "let" ? "Mark available" : "Mark let"}
+                  {unit.isHidden ? null : (
+                    <button type="button" onClick={() => setLet(unit, availability.key !== "let")} disabled={busy} style={smallButton}>
+                      {busy ? "Saving..." : availability.key === "let" ? "Mark available" : "Mark let"}
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setPublished(unit, Boolean(unit.isHidden))} disabled={busy} style={smallButton}>
+                    {busy ? "Saving..." : unit.isHidden ? "Publish" : "Unpublish"}
                   </button>
                   <button type="button" onClick={() => setConfirmDeleteId(unit._id)} disabled={busy} style={{ ...smallButton, color: "#DC2626" }}>
                     Delete
