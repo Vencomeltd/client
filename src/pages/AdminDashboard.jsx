@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import Modal from "../components/Modal";
 import SiteContentSection from "../components/admin/SiteContentSection";
 import DocumentsSection from "../components/admin/DocumentsSection";
+import ChooseFromUploads, { UploadPickerModal } from "../components/admin/UploadPicker";
 import DataBackupsSection from "../components/admin/DataBackupsSection";
 import MessagesSection from "../components/admin/MessagesSection";
 import { initSocket } from "../utils/socket";
@@ -4536,6 +4537,10 @@ function CategoriesSection({ onToast }) {
               onChange={(e) => setForm((f) => ({ ...f, image: e.target.value }))}
               style={{ flex: 1, border: "1px solid #E5E7EB", borderRadius: 10, padding: "10px 12px", fontSize: 14 }}
             />
+            <ChooseFromUploads
+              onPick={(url) => setForm((f) => ({ ...f, image: url }))}
+              style={{ padding: "10px 16px", borderRadius: 10, border: "1.5px solid #E5E7EB", background: "#F8F6F0", fontSize: 13, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", color: "#374151", fontFamily: "inherit" }}
+            />
             <label style={{ padding: "10px 16px", borderRadius: 10, border: "1.5px solid #E5E7EB", background: "#F8F6F0", fontSize: 13, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", color: "#374151" }}>
               Upload
               <input type="file" accept="image/*" style={{ display: "none" }} onChange={async (e) => {
@@ -4611,6 +4616,10 @@ function CategoriesSection({ onToast }) {
                   value={subForm.image}
                   onChange={(e) => setSubForm((f) => ({ ...f, image: e.target.value }))}
                   style={{ flex: 1, border: "1px solid #E5E7EB", borderRadius: 8, padding: "8px 10px", fontSize: 13 }}
+                />
+                <ChooseFromUploads
+                  onPick={(url) => setSubForm((f) => ({ ...f, image: url }))}
+                  style={{ padding: "8px 12px", borderRadius: 8, border: "1.5px solid #E5E7EB", background: "#fff", fontSize: 12, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", color: "#374151", fontFamily: "inherit" }}
                 />
                 <label style={{ padding: "8px 12px", borderRadius: 8, border: "1.5px solid #E5E7EB", background: "#fff", fontSize: 12, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", color: "#374151" }}>
                   Upload
@@ -6098,6 +6107,8 @@ function AnalyticsSection({ chartData, categoryData, stats, bookings, livePaymen
 function ContentSection({ blogs, fetchBlogs, blogForm, setBlogForm, editingBlog, setEditingBlog, blogError, setBlogError, blogSuccess, setBlogSuccess, blogLoading, setBlogLoading }) {
   const [showForm, setShowForm] = useState(false);
   const { confirm, ConfirmDialog } = useConfirm();
+  // The editor's "browse" button hands us its callback; the picker answers it.
+  const [bodyPicker, setBodyPicker] = useState(null);
 
   useEffect(() => {
     if (!showForm) return;
@@ -6137,6 +6148,8 @@ function ContentSection({ blogs, fetchBlogs, blogForm, setBlogForm, editingBlog,
               .then((data) => (data.url ? resolve(data.url) : reject("Upload failed")))
               .catch(() => reject("Upload failed"));
           }),
+        file_picker_types: "image",
+        file_picker_callback: (callback) => setBodyPicker(() => callback),
         setup: (editor) => {
           editor.on("change keyup input", () => {
             setBlogForm(p => ({ ...p, content: editor.getContent() }));
@@ -6261,6 +6274,15 @@ function ContentSection({ blogs, fetchBlogs, blogForm, setBlogForm, editingBlog,
   return (
     <>
       {ConfirmDialog}
+      {bodyPicker ? (
+        <UploadPickerModal
+          onClose={() => setBodyPicker(null)}
+          onPick={(url) => {
+            bodyPicker(url, { alt: "" });
+            setBodyPicker(null);
+          }}
+        />
+      ) : null}
 
       <div className="mb-5 flex items-center justify-between">
         <div>
@@ -6307,6 +6329,10 @@ function ContentSection({ blogs, fetchBlogs, blogForm, setBlogForm, editingBlog,
               <label style={labelStyle}>Cover Image</label>
               <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                 <input style={{ ...inputStyle, flex: 1 }} value={blogForm.coverImage} onChange={e => setBlogForm(p => ({ ...p, coverImage: e.target.value }))} placeholder="Paste image URL or upload below..." />
+                <ChooseFromUploads
+                  onPick={(url) => setBlogForm(p => ({ ...p, coverImage: url }))}
+                  style={{ padding: "10px 16px", borderRadius: 10, border: "1.5px solid #E5E7EB", background: "#F8F6F0", fontSize: 13, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", color: "#374151", fontFamily: "inherit" }}
+                />
                 <label style={{ padding: "10px 16px", borderRadius: 10, border: "1.5px solid #E5E7EB", background: "#F8F6F0", fontSize: 13, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", color: "#374151" }}>
                   Upload
                   <input type="file" accept="image/*" style={{ display: "none" }} onChange={async (e) => {

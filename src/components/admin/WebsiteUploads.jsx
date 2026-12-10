@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FileText, Film, Search } from "lucide-react";
+import { Download, FileText, Film, Search } from "lucide-react";
 
 // Admin -> Documents -> Website uploads: a card for every file uploaded through
 // the website. View only. Server: GET /admin/documents/uploads.
@@ -14,7 +14,14 @@ const KINDS = [
 // Listing photos are stored in several sizes; the card only needs the small one.
 const thumbnail = (url) => url.replace(/-w1600\.webp$/, "-w480.webp");
 
-export default function WebsiteUploads() {
+// With onPick it is the picture picker used by blog and category forms: a click
+// chooses the picture instead of opening it, only reusable site pictures are
+// listed (server: GET /admin/upload-images) and there are no kind filters.
+// Without it, every card has a download button.
+export default function WebsiteUploads({ onPick, onToast }) {
+  const picking = Boolean(onPick);
+  const Card = picking ? "button" : "a";
+  const [busy, setBusy] = useState("");
   const [kind, setKind] = useState("all");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -27,8 +34,9 @@ export default function WebsiteUploads() {
     const timer = setTimeout(async () => {
       setError("");
       try {
-        const params = new URLSearchParams({ kind, q: query.trim(), page });
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/documents/uploads?${params}`, {
+        const params = new URLSearchParams({ q: query.trim(), page });
+        if (!picking) params.set("kind", kind);
+        const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/${picking ? "upload-images" : "documents/uploads"}?${params}`, {
           headers: { Authorization: `Bearer ${localStorage.getItem("vencome_token")}` },
         });
         if (!res.ok) throw new Error();
@@ -42,12 +50,36 @@ export default function WebsiteUploads() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [kind, query, page]);
+  }, [kind, query, page, picking]);
+
+  // Saved to the computer under the file's own name; the server fetches it, so
+  // this works whatever the storage's cross-site settings are.
+  const download = async (file) => {
+    setBusy(file.url);
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/documents/uploads/download?url=${encodeURIComponent(file.url)}`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("vencome_token")}` },
+      });
+      if (!res.ok) throw new Error();
+      const href = URL.createObjectURL(await res.blob());
+      const link = document.createElement("a");
+      link.href = href;
+      link.download = file.name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(href), 1000);
+    } catch {
+      // Not stored with us (an older link) or the download failed: open it instead.
+      onToast?.("Couldn't download that file, so it was opened in a new tab.");
+      window.open(file.url, "_blank", "noopener,noreferrer");
+    } finally {
+      setBusy("");
+    }
+  };
 
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        {KINDS.map(([value, label]) => (
+        {(picking ? [] : KINDS).map(([value, label]) => (
           <button
             key={value}
             type="button"
@@ -87,8 +119,11 @@ export default function WebsiteUploads() {
       ) : (
         <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
           {data.files.map((file) => (
-            <li key={file.url}>
-              <a href={file.url} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-xl border border-[#E5E7EB] bg-white hover:border-[#305CDE]">
+            <li key={file.url} className="relative">
+              <Card
+                {...(picking ? { type: "button", onClick: () => onPick(file.url) } : { href: file.url, target: "_blank", rel: "noopener noreferrer" })}
+                className="block w-full overflow-hidden rounded-xl border border-[#E5E7EB] bg-white text-left hover:border-[#305CDE]"
+              >
                 <span className="flex aspect-[4/3] items-center justify-center bg-[#F3F4F6] text-[#6B7280]">
                   {file.type === "image" ? (
                     <img
@@ -112,7 +147,19 @@ export default function WebsiteUploads() {
                   <span className="block truncate text-[12px] text-[#305CDE]" title={file.usedFor}>{file.usedFor}</span>
                   <span className="block text-[11px] text-[#6B7280]">{file.label}</span>
                 </span>
-              </a>
+              </Card>
+              {picking ? null : (
+                <button
+                  type="button"
+                  onClick={() => download(file)}
+                  disabled={busy === file.url}
+                  aria-label={`Download ${file.name}`}
+                  title="Download"
+                  className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-lg bg-white/90 text-[#0A1628] shadow hover:bg-white disabled:opacity-50"
+                >
+                  <Download size={15} />
+                </button>
+              )}
             </li>
           ))}
         </ul>
