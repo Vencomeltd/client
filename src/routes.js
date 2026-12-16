@@ -99,6 +99,7 @@ export default [
     route("host/transactions", "pages/Transactions.jsx"),
     route("host/bookings", "pages/HostBookings.jsx", { id: "host-bookings-requirehost" }),
     route("host/calendar", "pages/HostCalendar.jsx"),
+    route("host/memberships", "pages/HostMemberships.jsx"),
     route("host/availability/:listingId", "pages/PropertyAvailability.jsx"),
     route("availability/:id/availability", "pages/PropertyAvailability.jsx", { id: "availability-alt" }),
   ]),
