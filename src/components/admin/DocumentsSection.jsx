@@ -244,7 +244,7 @@ function TeamDocuments({ onToast }) {
             ))}
             {data.documents.map((doc) => (
               <div key={doc._id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <div className="flex min-w-0 flex-1 items-center gap-2">
+                <div className="flex min-w-0 flex-[1_1_220px] items-center gap-2">
                   <FileText size={18} className="shrink-0 text-[#6B7280]" />
                   <div className="min-w-0">
                     <p className="truncate text-[14px] font-medium text-[#0A1628]">{doc.name}</p>

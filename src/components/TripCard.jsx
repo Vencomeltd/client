@@ -99,8 +99,8 @@ const TripCard = ({ trip, onBookAgain }) => {
       </p>
 
       <p className="text-gray-600">
-        Dates: {new Date(trip.checkIn).toLocaleDateString()} –{" "}
-        {new Date(trip.checkOut).toLocaleDateString()}
+        Dates: {new Date(trip.checkIn).toLocaleDateString("en-GB")} –{" "}
+        {new Date(trip.checkOut).toLocaleDateString("en-GB")}
       </p>
       <div className="flex gap-2">
         {!isLoading && canReviewData?.canReview && (

@@ -126,7 +126,7 @@ export default function AdminMessagesSection() {
         className="mb-4 w-full max-w-md rounded-[10px] border border-[#E5E7EB] bg-white px-3 py-2.5 text-[14px] outline-none focus:border-[#305CDE]"
       />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
         <div className={`rounded-xl border border-[#E5E7EB] bg-white ${selectedId ? "hidden lg:block" : ""}`}>
           {listState === "error" ? (
             <p className="p-4 text-[13px] text-[#DC2626]">Couldn't load conversations. Please refresh.</p>

@@ -111,15 +111,15 @@ export default function BuildingRoomsEditor({ buildingId, initialUnits }) {
 
   return (
     <div style={card}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 16 }}>
-        <div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
+        <div style={{ flex: "1 1 240px" }}>
           <h3 style={{ fontSize: 16, fontWeight: 700, color: "#0A1628", margin: 0 }}>Rooms</h3>
           <p style={{ fontSize: 13, color: "#6B7280", margin: "4px 0 0" }}>
             {units.length} of {MAX_UNITS} rooms published{drafts.length ? `, ${drafts.length} saved as draft` : ""}. Each room is a listing of its own that guests book directly; it uses the building's photos unless you add some to the room.
           </p>
         </div>
         {units.length >= MAX_UNITS ? null : (
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" onClick={() => setImporting(true)} disabled={importing} style={{ ...smallButton, padding: "8px 16px" }}>
               Import rooms from a spreadsheet
             </button>

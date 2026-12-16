@@ -73,6 +73,20 @@ export default function SupportChatWidget() {
   const [sending, setSending] = useState(false);
   const [unread, setUnread] = useState(false);
   const bottomRef = useRef(null);
+  // Phones have no hover: the first tap slides the bubble fully out, the next one opens the chat.
+  const [slidOut, setSlidOut] = useState(false);
+
+  useEffect(() => {
+    if (!slidOut) return;
+    const timer = setTimeout(() => setSlidOut(false), 4000);
+    return () => clearTimeout(timer);
+  }, [slidOut]);
+
+  const pressBubble = () => {
+    if (!slidOut && window.matchMedia("(max-width: 767px)").matches) return setSlidOut(true);
+    setSlidOut(false);
+    setOpen(true);
+  };
 
   const hidden = isHiddenPath(location.pathname);
 
@@ -196,10 +210,12 @@ export default function SupportChatWidget() {
       {!open && (
         <button
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={pressBubble}
           aria-label="Open support chat"
           title="Need help?"
-          className="fixed right-0 top-1/2 z-[1000] flex h-14 w-14 -translate-y-1/2 translate-x-[60%] cursor-pointer items-center justify-start rounded-full border-0 bg-[#0A1628] pl-[7px] shadow-[0_8px_24px_rgba(10,22,40,0.35)] transition-[translate,padding] duration-200 hover:translate-x-[-12px] hover:justify-center hover:pl-0 focus-visible:translate-x-[-12px] focus-visible:justify-center focus-visible:pl-0"
+          className={`fixed right-0 top-1/2 z-[1000] flex h-14 w-14 -translate-y-1/2 cursor-pointer items-center rounded-full border-0 bg-[#0A1628] shadow-[0_8px_24px_rgba(10,22,40,0.35)] transition-[translate,padding] duration-200 hover:translate-x-[-12px] hover:justify-center hover:pl-0 focus-visible:translate-x-[-12px] focus-visible:justify-center focus-visible:pl-0 ${
+            slidOut ? "translate-x-[-12px] justify-center pl-0" : "translate-x-[60%] justify-start pl-[7px]"
+          }`}
         >
           <MessageCircle size={22} color="#fff" />
           {unread && (

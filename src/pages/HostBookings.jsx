@@ -3,6 +3,7 @@ import { Check, ClipboardList, Star, X } from "lucide-react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import VencomeLoader from "../components/Loader";
 import ReviewModal from "../components/ReviewModal";
+import { amountText } from "../utils/money";
 
 const HostBookings = () => {
   const [bookings, setBookings] = useState([]);
@@ -125,14 +126,14 @@ const HostBookings = () => {
                     src={booking.property.coverImage}
                     alt={booking.property?.title}
                     style={{
-                      width: "160px",
+                      flex: "1 0 160px",
+                      minWidth: 0,
                       height: "140px",
                       objectFit: "cover",
-                      flexShrink: 0,
                     }}
                   />
                 )}
-                <div style={{ flex: 1, padding: "20px" }}>
+                <div style={{ flex: "999 1 260px", minWidth: 0, padding: "20px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "8px" }}>
                     <h3 style={{ fontSize: "16px", fontWeight: "700", color: "#0A1628", margin: 0 }}>
                       {booking.property?.title || "Property"}
@@ -161,7 +162,7 @@ const HostBookings = () => {
                   </p>
 
                   <p style={{ fontSize: "18px", fontWeight: "800", color: "#0A1628", marginTop: "8px" }}>
-                    £{booking.totalPrice?.toLocaleString()}
+                    £{amountText(booking.totalPrice)}
                   </p>
 
                   {booking.status === "pending" && (

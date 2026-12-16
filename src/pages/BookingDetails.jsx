@@ -453,6 +453,7 @@ import {
   X,
 } from "lucide-react";
 import { hostPublicName } from "../utils/hostName";
+import { amountText } from "../utils/money";
 
 const STATUS_CONFIG = {
   confirmed: {
@@ -1532,7 +1533,7 @@ export default function BookingDetails() {
                 <div>
                   <p className="font-semibold text-slate-900 text-sm">
                     {isHost
-                      ? `${guest?.firstName} ${guest?.lastName}`
+                      ? [guest?.firstName, guest?.lastName].filter(Boolean).join(" ") || "Guest"
                       : hostPublicName(property?.host)}
                   </p>
                   <p className="text-slate-400 text-xs mt-0.5">
@@ -1599,7 +1600,7 @@ export default function BookingDetails() {
                 Payment
               </p>
               <p className="text-4xl font-bold text-slate-900 leading-none tracking-tight">
-                £{totalPrice?.toLocaleString()}
+                £{amountText(totalPrice)}
               </p>
               <p className="text-slate-400 text-xs font-medium mt-2">
                 Total charged
@@ -1613,14 +1614,14 @@ export default function BookingDetails() {
                         day: "numeric",
                         month: "short",
                       })}
-                      {" — "}£{entry.rate.toLocaleString()}
+                      {" — "}£{amountText(entry.rate)}
                     </p>
                   ))}
                 </div>
               ) : (
                 durationUnits > 0 && (
                   <p className="text-slate-300 text-xs mt-1">
-                    {durationLabel} × £{Math.round(totalPrice / durationUnits)}/{durationWord} = £{totalPrice?.toLocaleString()}
+                    {durationLabel} × £{Math.round(totalPrice / durationUnits)}/{durationWord} = £{amountText(totalPrice)}
                   </p>
                 )
               )}

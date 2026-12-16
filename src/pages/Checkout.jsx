@@ -263,7 +263,7 @@ export default function Checkout() {
                     ) : (
                       <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#374151" }}>
                         <CalendarDays size={14} />
-                        {new Date(booking.checkIn).toLocaleDateString()} — {new Date(booking.checkOut).toLocaleDateString()}
+                        {new Date(booking.checkIn).toLocaleDateString("en-GB")} — {new Date(booking.checkOut).toLocaleDateString("en-GB")}
                       </div>
                     )}
                     <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#374151" }}>

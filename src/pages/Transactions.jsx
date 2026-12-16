@@ -130,7 +130,7 @@ export default function Transactions() {
                         {propertyTitle}
                       </p>
                       <p style={{ fontSize: "12px", color: "#6B7280", margin: 0 }}>
-                        {payout.releasedAt ? new Date(payout.releasedAt).toLocaleDateString() : new Date(payout.createdAt).toLocaleDateString()}
+                        {payout.releasedAt ? new Date(payout.releasedAt).toLocaleDateString("en-GB") : new Date(payout.createdAt).toLocaleDateString("en-GB")}
                         {" · "}Guest paid {formatCurrency(payout.totalReceived)}, platform fee {formatCurrency(payout.platformFee)}
                       </p>
                     </div>

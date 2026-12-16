@@ -54,9 +54,11 @@ import {
   UserPlus,
   Users,
   X,
+  Menu,
 } from "lucide-react";
 import { hostPublicName } from "../utils/hostName";
 import { downloadCsv } from "../utils/csv";
+import { amountText } from "../utils/money";
 
 const PAYMENTS_RANGE_DAYS = {
   "Last 7 days": 7,
@@ -315,8 +317,10 @@ const FEATURE_FLAGS = [
   },
 ];
 
+const DEFAULT_AVATAR = "https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp&f=y&s=200";
+
 function formatCurrency(value) {
-  return `£${new Intl.NumberFormat("en-GB").format(value)}`;
+  return `£${amountText(value)}`;
 }
 
 function formatNumber(value) {
@@ -677,10 +681,15 @@ function AdminLayout({ children, activeSection, onSectionChange, searchQuery, se
       acc[item.group].push(item);
       return acc;
     }, {});
+  // Below lg the sidebar is a drawer, opened by "More" in the bottom bar.
+  const [menuOpen, setMenuOpen] = useState(false);
 
   return (
     <div className="flex min-h-screen overflow-x-hidden bg-[#F8F6F0]">
-      <aside className="fixed top-0 left-0 hidden h-screen w-[240px] shrink-0 flex-col bg-[#0A1628] lg:flex overflow-y-auto">
+      {menuOpen ? <div className="fixed inset-0 z-[105] bg-black/50 lg:hidden" onClick={() => setMenuOpen(false)} /> : null}
+      <aside
+        className={`fixed top-0 left-0 h-dvh w-[240px] shrink-0 flex-col bg-[#0A1628] lg:flex overflow-y-auto [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.2)_transparent] ${menuOpen ? "z-[110] flex" : "hidden"}`}
+      >
         <div className="p-5">
           <div className="flex items-center gap-3 text-white">
             <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-white/10 text-[#305CDE]">
@@ -721,7 +730,10 @@ function AdminLayout({ children, activeSection, onSectionChange, searchQuery, se
                       whileHover={{ x: 3 }}
                       key={item.section}
                       type="button"
-                      onClick={() => onSectionChange(item.section)}
+                      onClick={() => {
+                        onSectionChange(item.section);
+                        setMenuOpen(false);
+                      }}
                       className={`mx-2 flex w-[calc(100%-16px)] items-center gap-3 rounded-[10px] px-[17px] py-[11px] text-left transition ${
                         isActive
                           ? "border-l-[3px] border-[#305CDE] bg-white/10 pl-[14px] text-white"
@@ -751,6 +763,9 @@ function AdminLayout({ children, activeSection, onSectionChange, searchQuery, se
           <div className="border-t border-white/10 pt-4">
             <button
               type="button"
+              onClick={() => {
+                window.location.href = "/";
+              }}
               className="flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[13px] text-white/50 transition hover:bg-white/8 hover:text-white"
             >
               <ExternalLink size={16} />
@@ -813,7 +828,7 @@ function AdminLayout({ children, activeSection, onSectionChange, searchQuery, se
       </div>
 
       <nav className="fixed inset-x-0 bottom-0 z-[100] flex h-[60px] bg-[#0A1628] lg:hidden">
-        {MOBILE_ADMIN_NAV.map((sectionKey) => {
+        {MOBILE_ADMIN_NAV.filter((key) => canAccessSection(adminRole, key)).map((sectionKey) => {
           const item = NAV_ITEMS.find((entry) => entry.section === sectionKey);
           const Icon = item.icon;
           const isActive = activeSection === sectionKey;
@@ -839,13 +854,23 @@ function AdminLayout({ children, activeSection, onSectionChange, searchQuery, se
             </motion.button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setMenuOpen(true)}
+          aria-label="All admin sections"
+          className="flex flex-1 flex-col items-center justify-center gap-1 text-center"
+        >
+          <Menu size={16} className={MOBILE_ADMIN_NAV.includes(activeSection) ? "text-white/50" : "text-[#305CDE]"} />
+          <span className={`text-[10px] ${MOBILE_ADMIN_NAV.includes(activeSection) ? "text-white/50" : "text-white"}`}>More</span>
+        </button>
       </nav>
     </div>
   );
 }
 
 function BarChart({ data }) {
-  const maxRevenue = Math.max(...data.map((item) => item.revenue), 1);
+  // Floor of 4 keeps the quarter ticks whole pounds (£0–£4) when there is no revenue.
+  const maxRevenue = Math.max(...data.map((item) => item.revenue), 4);
   const maxBookings = Math.max(...data.map((item) => item.bookings), 1);
   const height = 180;
   const width = 520;
@@ -1158,7 +1183,7 @@ function OverviewSection({ onSectionChange, moderationQueue, setReviewOpenId, st
 
   return (
     <>
-      <div className="mb-7 grid grid-cols-2 gap-4 xl:grid-cols-3">
+      <div className="mb-7 grid grid-cols-2 gap-4 xl:grid-cols-4">
         {loading
           ? Array.from({ length: 4 }, (_, index) => (
               <div
@@ -1456,7 +1481,7 @@ function UserDetailPanel({ user, onClose }) {
       <div>
         <div style={{ fontWeight: 600, color: "#0A1628" }}>{b.property?.title || "—"}</div>
         <div style={{ color: "#6B7280", fontSize: 12 }}>
-          {b.checkIn ? new Date(b.checkIn).toLocaleDateString() : ""} · {b.status}
+          {b.checkIn ? new Date(b.checkIn).toLocaleDateString("en-GB") : ""} · {b.status}
         </div>
       </div>
       <div style={{ fontWeight: 700, color: "#0A1628" }}>£{b.totalPrice}</div>
@@ -2271,7 +2296,7 @@ function UsersSection({
                 >
                   <td className="px-4 py-3.5">
                     <div className="flex items-center gap-3">
-                      <img src={user.profileImage} alt={getUserDisplayName(user)} className="h-9 w-9 rounded-full object-cover" />
+                      <img src={user.profileImage || DEFAULT_AVATAR} alt={getUserDisplayName(user)} className="h-9 w-9 rounded-full object-cover" />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <p className="truncate text-[13px] font-semibold text-[#0A1628]">{getUserDisplayName(user)}</p>
@@ -2364,7 +2389,7 @@ function UsersSection({
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <img src={user.profileImage} alt={getUserDisplayName(user)} className="h-10 w-10 rounded-full object-cover" />
+                  <img src={user.profileImage || DEFAULT_AVATAR} alt={getUserDisplayName(user)} className="h-10 w-10 rounded-full object-cover" />
                   <div className="min-w-0">
                     <p className="truncate text-[14px] font-semibold text-[#0A1628]">{getUserDisplayName(user)}</p>
                     <p className="truncate text-[12px] text-[#6B7280]">{user.email}</p>
@@ -4026,7 +4051,7 @@ function TeamSection({ onToast }) {
               <div key={member._id} style={{ background: "#fff", borderRadius: 20, padding: 24, border: "1.5px solid #E5E7EB" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
                   <img
-                    src={member.profileImage || "https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp&f=y&s=200"}
+                    src={member.profileImage || DEFAULT_AVATAR}
                     alt={name}
                     style={{ width: 48, height: 48, borderRadius: "50%", objectFit: "cover" }}
                   />
@@ -5900,7 +5925,7 @@ function VisitorAnalyticsPanel() {
         const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/analytics/visitors?days=${days}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        setData(await res.json());
+        setData(res.ok ? await res.json() : null);
       } catch {
         setData(null);
       } finally {
@@ -6601,7 +6626,7 @@ function BookingsSection({ bookings, loading, onToast }) {
             <thead>
               <tr className="border-b border-[#E5E7EB] bg-[#F8F6F0]">
                 {["Ref", "Property", "Customer", "Host", "Check In", "Check Out", "Total", "Status"].map((h) => (
-                  <th key={h} className="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-[0.08em] text-[#6B7280]">
+                  <th key={h} className="px-3 py-3 text-left text-[11px] font-bold uppercase tracking-[0.08em] text-[#6B7280]">
                     {h}
                   </th>
                 ))}
@@ -6612,7 +6637,7 @@ function BookingsSection({ bookings, loading, onToast }) {
                 Array.from({ length: 5 }, (_, i) => (
                   <tr key={i} className="border-b border-[#F3F4F6]">
                     {Array.from({ length: 8 }, (_, j) => (
-                      <td key={j} className="px-4 py-3.5">
+                      <td key={j} className="px-3 py-3.5">
                         <div className="h-4 w-full rounded-full bg-[#F3F4F6]" />
                       </td>
                     ))}
@@ -6620,7 +6645,7 @@ function BookingsSection({ bookings, loading, onToast }) {
                 ))
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-[14px] text-[#6B7280]">
+                  <td colSpan={8} className="px-3 py-10 text-center text-[14px] text-[#6B7280]">
                     No bookings found
                   </td>
                 </tr>
@@ -6633,24 +6658,24 @@ function BookingsSection({ bookings, loading, onToast }) {
                     transition={{ delay: index * 0.03 }}
                     className="border-b border-[#F3F4F6] transition hover:bg-[#FAFAFA]"
                   >
-                    <td className="px-4 py-3.5 font-mono text-[12px] text-[#6B7280]">
+                    <td className="px-3 py-3.5 font-mono text-[12px] text-[#6B7280]">
                       {booking._id?.toString().slice(-8).toUpperCase()}
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="px-3 py-3.5">
                       <p className="max-w-[180px] truncate text-[13px] font-semibold text-[#0A1628]">
                         {booking.property?.title || "—"}
                       </p>
                       <p className="text-[12px] text-[#6B7280]">{booking.property?.location?.city || ""}</p>
                     </td>
-                    <td className="px-4 py-3.5 text-[13px] text-[#374151]">{getUserName(booking.guest)}</td>
-                    <td className="px-4 py-3.5 text-[13px] text-[#374151]">{getUserName(booking.host)}</td>
-                    <td className="px-4 py-3.5 text-[12px] text-[#6B7280]">{formatDate(booking.checkIn)}</td>
-                    <td className="px-4 py-3.5 text-[12px] text-[#6B7280]">{formatDate(booking.checkOut)}</td>
-                    <td className="px-4 py-3.5 text-[13px] font-bold text-[#0A1628]">
+                    <td className="px-3 py-3.5 text-[13px] text-[#374151]">{getUserName(booking.guest)}</td>
+                    <td className="px-3 py-3.5 text-[13px] text-[#374151]">{getUserName(booking.host)}</td>
+                    <td className="px-3 py-3.5 text-[12px] text-[#6B7280]">{formatDate(booking.checkIn)}</td>
+                    <td className="px-3 py-3.5 text-[12px] text-[#6B7280]">{formatDate(booking.checkOut)}</td>
+                    <td className="px-3 py-3.5 text-[13px] font-bold text-[#0A1628]">
                       {formatCurrency(booking.totalPrice || 0)}
                       {/* Core / utilities / VAT and VenCome's cut (bookings before
                           VAT pricing: all core, commission + payout as stored). */}
-                      <div className="mt-1 whitespace-nowrap text-[11px] font-normal text-[#6B7280]">
+                      <div className="mt-1 min-w-[150px] text-[11px] font-normal text-[#6B7280]">
                         {booking.pricingBreakdown?.totalPence
                           ? [
                               `Core ${formatCurrency(booking.pricingBreakdown.corePence / 100)}`,
@@ -6662,7 +6687,7 @@ function BookingsSection({ bookings, loading, onToast }) {
                           : `Commission ${formatCurrency(booking.platformFee || 0)} · Host ${formatCurrency(booking.hostAmount || 0)}`}
                       </div>
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="px-3 py-3.5">
                       <StatusPill status={booking.status} type="booking" />
                     </td>
                   </motion.tr>
@@ -8312,7 +8337,7 @@ function ClaimsSection({ onToast }) {
                     <p className="text-[15px] font-bold text-[#0A1628]">{booking.property?.title || "Booking"}</p>
                     <p className="mt-0.5 text-[12px] text-[#6B7280]">
                       Host {getUserDisplayName(booking.host)} · Guest {getUserDisplayName(booking.guest)} · Checkout{" "}
-                      {new Date(booking.checkOut).toLocaleDateString()}
+                      {new Date(booking.checkOut).toLocaleDateString("en-GB")}
                     </p>
                   </div>
                   <div className="text-right">

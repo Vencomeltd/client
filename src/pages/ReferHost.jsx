@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Users, Gift, CheckCircle, Copy, Mail } from "lucide-react";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
@@ -11,9 +11,12 @@ export default function ReferHost() {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
 
-  const referralLink = `https://www.vencome.com/login?role=host&ref=${encodeURIComponent(
-    localStorage.getItem("vencome_user_id") || "vencome"
-  )}`;
+  // Read after mount: this page is rendered on the server, where localStorage doesn't exist.
+  const [refId, setRefId] = useState("vencome");
+  useEffect(() => {
+    setRefId(localStorage.getItem("vencome_user_id") || "vencome");
+  }, []);
+  const referralLink = `https://www.vencome.com/login?role=host&ref=${encodeURIComponent(refId)}`;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(referralLink);
