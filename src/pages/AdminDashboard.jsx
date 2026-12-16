@@ -54,9 +54,11 @@ import {
   UserPlus,
   Users,
   X,
+  Menu,
 } from "lucide-react";
 import { hostPublicName } from "../utils/hostName";
 import { downloadCsv } from "../utils/csv";
+import { amountText } from "../utils/money";
 
 const PAYMENTS_RANGE_DAYS = {
   "Last 7 days": 7,
@@ -316,7 +318,7 @@ const FEATURE_FLAGS = [
 ];
 
 function formatCurrency(value) {
-  return `£${new Intl.NumberFormat("en-GB").format(value)}`;
+  return `£${amountText(value)}`;
 }
 
 function formatNumber(value) {
@@ -677,10 +679,15 @@ function AdminLayout({ children, activeSection, onSectionChange, searchQuery, se
       acc[item.group].push(item);
       return acc;
     }, {});
+  // Below lg the sidebar is a drawer, opened by "More" in the bottom bar.
+  const [menuOpen, setMenuOpen] = useState(false);
 
   return (
     <div className="flex min-h-screen overflow-x-hidden bg-[#F8F6F0]">
-      <aside className="fixed top-0 left-0 hidden h-screen w-[240px] shrink-0 flex-col bg-[#0A1628] lg:flex overflow-y-auto">
+      {menuOpen ? <div className="fixed inset-0 z-[105] bg-black/50 lg:hidden" onClick={() => setMenuOpen(false)} /> : null}
+      <aside
+        className={`fixed top-0 left-0 h-dvh w-[240px] shrink-0 flex-col bg-[#0A1628] lg:flex overflow-y-auto [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.2)_transparent] ${menuOpen ? "z-[110] flex" : "hidden"}`}
+      >
         <div className="p-5">
           <div className="flex items-center gap-3 text-white">
             <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-white/10 text-[#305CDE]">
@@ -721,7 +728,10 @@ function AdminLayout({ children, activeSection, onSectionChange, searchQuery, se
                       whileHover={{ x: 3 }}
                       key={item.section}
                       type="button"
-                      onClick={() => onSectionChange(item.section)}
+                      onClick={() => {
+                        onSectionChange(item.section);
+                        setMenuOpen(false);
+                      }}
                       className={`mx-2 flex w-[calc(100%-16px)] items-center gap-3 rounded-[10px] px-[17px] py-[11px] text-left transition ${
                         isActive
                           ? "border-l-[3px] border-[#305CDE] bg-white/10 pl-[14px] text-white"
@@ -751,6 +761,9 @@ function AdminLayout({ children, activeSection, onSectionChange, searchQuery, se
           <div className="border-t border-white/10 pt-4">
             <button
               type="button"
+              onClick={() => {
+                window.location.href = "/";
+              }}
               className="flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[13px] text-white/50 transition hover:bg-white/8 hover:text-white"
             >
               <ExternalLink size={16} />
@@ -813,7 +826,7 @@ function AdminLayout({ children, activeSection, onSectionChange, searchQuery, se
       </div>
 
       <nav className="fixed inset-x-0 bottom-0 z-[100] flex h-[60px] bg-[#0A1628] lg:hidden">
-        {MOBILE_ADMIN_NAV.map((sectionKey) => {
+        {MOBILE_ADMIN_NAV.filter((key) => canAccessSection(adminRole, key)).map((sectionKey) => {
           const item = NAV_ITEMS.find((entry) => entry.section === sectionKey);
           const Icon = item.icon;
           const isActive = activeSection === sectionKey;
@@ -839,6 +852,15 @@ function AdminLayout({ children, activeSection, onSectionChange, searchQuery, se
             </motion.button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setMenuOpen(true)}
+          aria-label="All admin sections"
+          className="flex flex-1 flex-col items-center justify-center gap-1 text-center"
+        >
+          <Menu size={16} className={MOBILE_ADMIN_NAV.includes(activeSection) ? "text-white/50" : "text-[#305CDE]"} />
+          <span className={`text-[10px] ${MOBILE_ADMIN_NAV.includes(activeSection) ? "text-white/50" : "text-white"}`}>More</span>
+        </button>
       </nav>
     </div>
   );
@@ -5900,7 +5922,7 @@ function VisitorAnalyticsPanel() {
         const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/analytics/visitors?days=${days}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        setData(await res.json());
+        setData(res.ok ? await res.json() : null);
       } catch {
         setData(null);
       } finally {
