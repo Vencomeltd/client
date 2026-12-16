@@ -89,6 +89,7 @@ const getMainItems = (pendingCount, unreadCount, isHost) => [
         ],
       }
     : { label: "My Bookings", path: "/customer/bookings", icon: CalendarDays, badge: pendingCount > 0 ? pendingCount : null },
+  { label: "My Memberships", path: "/memberships", icon: Repeat },
   { label: "Saved Spaces", path: isHost ? "/dashboard/saved" : "/customer/saved", icon: Heart },
   { label: "Messages", path: isHost ? "/dashboard/messages" : "/customer/messages", icon: MessageSquare, badge: unreadCount > 0 ? unreadCount : null },
   { label: "My Reviews", path: isHost ? "/dashboard/reviews" : "/customer/reviews", icon: Star },

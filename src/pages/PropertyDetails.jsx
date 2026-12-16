@@ -54,6 +54,7 @@ import {
 import { hostPublicName, verifiedCompanyName } from "../utils/hostName";
 import useSiteText from "../hooks/useSiteText";
 import { BuildingSummary, BuildingUnitsSection } from "../components/BuildingUnits";
+import MembershipOffer from "../components/MembershipOffer";
 import { fromPrice, isBuilding, unitAvailability as roomAvailability, unitsAvailableText } from "../utils/buildingListing";
 
 const BRAND = {
@@ -2199,6 +2200,7 @@ export default function PropertyDetails() {
                 onLeaseConfigChange={setLeaseConfig}
               />
               )}
+              {!buildingListing && <MembershipOffer propertyId={property?._id || property?.id} />}
             </motion.aside>
           </div>
         </div>

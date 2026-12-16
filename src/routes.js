@@ -68,6 +68,7 @@ export default [
   // components are unchanged; only the registration format is new.
   layout("routes/layouts/private.jsx", [
     route("customer/saved", "pages/SavedSpaces.jsx"),
+    route("memberships", "pages/MyMemberships.jsx"),
     route("customer/messages", "pages/ChatPage.jsx"),
     route("customer/messages/:id", "pages/ConversationPage.jsx"),
     route("customer/reviews", "pages/MyReviews.jsx"),
