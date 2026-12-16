@@ -676,21 +676,22 @@ export default function Settings() {
 
   return (
     <DashboardLayout title="Settings">
-      <div style={{ display: "flex", gap: "32px", alignItems: "flex-start" }}>
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-8">
 
         {/* Sidebar tabs */}
-        <div style={{
-          width: "200px", flexShrink: 0,
-          background: "#fff", borderRadius: "14px",
-          border: "1px solid #E5E7EB", padding: "8px",
-        }}>
+        {/* A scrolling tab row on phones, a side column from lg up */}
+        <div
+          className="flex w-full shrink-0 gap-1 overflow-x-auto lg:block lg:w-[200px]"
+          style={{ background: "#fff", borderRadius: "14px", border: "1px solid #E5E7EB", padding: "8px" }}
+        >
           {TABS.map(({ key, label, icon: Icon }) => (
             <button
               key={key}
               type="button"
               onClick={() => setActiveTab(key)}
+              className="w-auto shrink-0 whitespace-nowrap lg:w-full"
               style={{
-                width: "100%", display: "flex", alignItems: "center",
+                display: "flex", alignItems: "center",
                 gap: "10px", padding: "11px 14px", borderRadius: "10px",
                 border: "none", cursor: "pointer", textAlign: "left",
                 fontSize: "14px", fontWeight: activeTab === key ? "700" : "500",
@@ -706,13 +707,13 @@ export default function Settings() {
         </div>
 
         {/* Content */}
-        <div style={{ flex: 1, background: "#fff", borderRadius: "14px", border: "1px solid #E5E7EB", padding: "28px" }}>
+        <div className="w-full min-w-0 p-4 sm:p-7 lg:flex-1" style={{ background: "#fff", borderRadius: "14px", border: "1px solid #E5E7EB" }}>
 
           {activeTab === "account" && (
             <div>
               <p style={sectionTitle}>Account Information</p>
               <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(200px, 100%), 1fr))", gap: "16px" }}>
                   <div>
                     <label style={labelStyle}>First Name</label>
                     <input style={inputStyle} value={user?.firstName || ""} onChange={e => setUser(p => ({ ...p, firstName: e.target.value }))} />
@@ -890,7 +891,7 @@ export default function Settings() {
                 </div>
               ) : (
                 <>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "14px", marginBottom: "24px" }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(180px, 100%), 1fr))", gap: "14px", marginBottom: "24px" }}>
                     {/* Bank Account — the real, working option */}
                     <div style={{
                       border: payoutStatus === "connected" ? "1.5px solid rgba(22,163,74,0.4)" : "1.5px solid #2E58EC",
@@ -1048,7 +1049,7 @@ export default function Settings() {
                 </div>
               ) : (
                 <>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr 1fr", gap: "14px", marginBottom: "24px" }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(130px, 100%), 1fr))", gap: "14px", marginBottom: "24px" }}>
                     {/* Google Calendar — the real, working option */}
                     <div style={{
                       border: googleCalendar?.connected ? "1.5px solid rgba(22,163,74,0.4)" : "1.5px solid #2E58EC",
@@ -1177,7 +1178,7 @@ export default function Settings() {
                   </div>
 
                   <div style={{
-                    display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "14px",
+                    display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(180px, 100%), 1fr))", gap: "14px",
                   }}>
                     <div style={{
                       padding: "20px 24px", textAlign: "center",

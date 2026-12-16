@@ -1481,7 +1481,7 @@ function UserDetailPanel({ user, onClose }) {
       <div>
         <div style={{ fontWeight: 600, color: "#0A1628" }}>{b.property?.title || "—"}</div>
         <div style={{ color: "#6B7280", fontSize: 12 }}>
-          {b.checkIn ? new Date(b.checkIn).toLocaleDateString() : ""} · {b.status}
+          {b.checkIn ? new Date(b.checkIn).toLocaleDateString("en-GB") : ""} · {b.status}
         </div>
       </div>
       <div style={{ fontWeight: 700, color: "#0A1628" }}>£{b.totalPrice}</div>
@@ -8337,7 +8337,7 @@ function ClaimsSection({ onToast }) {
                     <p className="text-[15px] font-bold text-[#0A1628]">{booking.property?.title || "Booking"}</p>
                     <p className="mt-0.5 text-[12px] text-[#6B7280]">
                       Host {getUserDisplayName(booking.host)} · Guest {getUserDisplayName(booking.guest)} · Checkout{" "}
-                      {new Date(booking.checkOut).toLocaleDateString()}
+                      {new Date(booking.checkOut).toLocaleDateString("en-GB")}
                     </p>
                   </div>
                   <div className="text-right">

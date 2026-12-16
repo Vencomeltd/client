@@ -126,14 +126,14 @@ const HostBookings = () => {
                     src={booking.property.coverImage}
                     alt={booking.property?.title}
                     style={{
-                      width: "160px",
+                      flex: "1 0 160px",
+                      minWidth: 0,
                       height: "140px",
                       objectFit: "cover",
-                      flexShrink: 0,
                     }}
                   />
                 )}
-                <div style={{ flex: 1, padding: "20px" }}>
+                <div style={{ flex: "999 1 260px", minWidth: 0, padding: "20px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "8px" }}>
                     <h3 style={{ fontSize: "16px", fontWeight: "700", color: "#0A1628", margin: 0 }}>
                       {booking.property?.title || "Property"}

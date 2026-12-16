@@ -135,7 +135,7 @@ export default function Wallet() {
                       {b.propertyTitle}
                     </p>
                     <p style={{ fontSize: "12px", color: "#6B7280", margin: 0 }}>
-                      {b.checkOut ? new Date(b.checkOut).toLocaleDateString() : ""}
+                      {b.checkOut ? new Date(b.checkOut).toLocaleDateString("en-GB") : ""}
                     </p>
                   </div>
                   <div style={{ textAlign: "right", flexShrink: 0 }}>
@@ -190,7 +190,7 @@ export default function Wallet() {
                       {TYPE_LABEL[tx.type] || tx.type}
                     </p>
                     <p style={{ fontSize: "12px", color: "#6B7280", margin: 0 }}>
-                      {tx.booking?.checkIn ? new Date(tx.booking.checkIn).toLocaleDateString() : new Date(tx.createdAt).toLocaleDateString()}
+                      {tx.booking?.checkIn ? new Date(tx.booking.checkIn).toLocaleDateString("en-GB") : new Date(tx.createdAt).toLocaleDateString("en-GB")}
                     </p>
                   </div>
                   <p

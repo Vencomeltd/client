@@ -230,13 +230,13 @@ export default function BookingForm({ property }) {
         <div className="flex-1 border-r px-4 py-3">
           <p className="text-gray-600">Check-in</p>
           <p className="font-semibold">
-            {range[0].startDate.toLocaleDateString()}
+            {range[0].startDate.toLocaleDateString("en-GB")}
           </p>
         </div>
         <div className="flex-1 px-4 py-3">
           <p className="text-gray-600">Check-out</p>
           <p className="font-semibold">
-            {range[0].endDate.toLocaleDateString()}
+            {range[0].endDate.toLocaleDateString("en-GB")}
           </p>
         </div>
       </div>
