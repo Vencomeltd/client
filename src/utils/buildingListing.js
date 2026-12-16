@@ -107,9 +107,9 @@ export const roomFeaturesProblem = (text) => {
   if (features.length > 20) return "List at most 20 key features.";
   // Name the box and the culprit: the box is often scrolled out of view, and
   // the message was read as being about the add-on names below it.
-  const long = features.find((feature) => feature.length > 60);
+  const long = features.find((feature) => feature.length > 200);
   if (long) {
-    return `Key features box: “${long.slice(0, 40).trim()}…” is ${long.length} characters. Keep each feature to 60 or fewer and separate them with commas.`;
+    return `Key features box: “${long.slice(0, 40).trim()}…” is ${long.length} characters. Keep each feature to 200 or fewer and separate them with commas.`;
   }
   return "";
 };
