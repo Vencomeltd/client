@@ -1039,7 +1039,10 @@ export default function PropertyDetails() {
         fetch(`${import.meta.env.VITE_API_URL}/bookings/property/${propertyKey}/booked-dates`)
           .then((res) => (res.ok ? res.json() : null))
           .then((bookingData) => {
-            if (bookingData && !cancelled) setBookedDates(bookingData.bookedDates || []);
+            if (!bookingData || cancelled) return;
+            // closedDays: whole days members have picked.
+            const closed = (bookingData.closedDays || []).map((day) => ({ day }));
+            setBookedDates([...(bookingData.bookedDates || []), ...closed]);
           })
           .catch(() => {});
       // A room's id is only known once the room has loaded.
@@ -1375,7 +1378,9 @@ export default function PropertyDetails() {
       }
     };
     blocked.forEach(({ start, end }) => addRange(start, end));
-    bookedDates.forEach(({ start, end }) => addRange(start, end));
+    bookedDates.forEach(({ start, end, day }) =>
+      day ? set.add(new Date(`${day}T00:00:00`).toDateString()) : addRange(start, end),
+    );
     return set;
   }, [property, bookedDates, selectedDurationType]);
 
