@@ -3,6 +3,7 @@ import { Check, ClipboardList, Star, X } from "lucide-react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import VencomeLoader from "../components/Loader";
 import ReviewModal from "../components/ReviewModal";
+import { amountText } from "../utils/money";
 
 const HostBookings = () => {
   const [bookings, setBookings] = useState([]);
@@ -161,7 +162,7 @@ const HostBookings = () => {
                   </p>
 
                   <p style={{ fontSize: "18px", fontWeight: "800", color: "#0A1628", marginTop: "8px" }}>
-                    £{booking.totalPrice?.toLocaleString()}
+                    £{amountText(booking.totalPrice)}
                   </p>
 
                   {booking.status === "pending" && (

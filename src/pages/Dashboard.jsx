@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import { hostPublicName, hostProfileIncomplete, hasProfilePhoto } from "../utils/hostName";
+import { amountText } from "../utils/money";
 
 const ACTIONS = [
   { icon: Plus, title: "List Your Space", description: "Start earning from your property", href: "/create-space" },
@@ -80,7 +81,7 @@ function StatusBadge({ status }) {
 }
 
 const formatCurrency = (value) =>
-  `£${new Intl.NumberFormat("en-GB").format(Number(value) || 0)}`;
+  `£${amountText(value)}`;
 
 const formatDate = (value) => {
   if (!value) return "";

@@ -18,12 +18,13 @@ import DashboardLayout from "../layouts/DashboardLayout";
 import { useDashboardBadge } from "../layouts/DashboardLayout";
 import ReviewModal from "../components/ReviewModal";
 import { hostPublicName } from "../utils/hostName";
+import { amountText } from "../utils/money";
 
 const TABS = ["upcoming", "current", "past", "cancelled"];
 const STATUS_FILTERS = ["All", "Confirmed", "Pending", "Completed", "Cancelled"];
 
 const formatPrice = (value) =>
-  `£${new Intl.NumberFormat("en-GB").format(value)}`;
+  `£${amountText(value)}`;
 
 function StatusBadge({ status }) {
   const styles = {
