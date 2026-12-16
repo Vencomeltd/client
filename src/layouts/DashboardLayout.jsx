@@ -108,7 +108,8 @@ function SidebarContent({ pathname, onNavigate, mainItems, collapsed = false, on
   const currentUser = getUser();
   const displayName = getDisplayName(currentUser);
   const roleLabel = currentUser?.isHost ? "Host" : "Member";
-  const isActive = (path) => pathname === path || pathname.startsWith(`${path}/`);
+  // "/dashboard" is the Overview page and also the prefix of the other dashboard pages.
+  const isActive = (path) => pathname === path || (path !== "/dashboard" && pathname.startsWith(`${path}/`));
   const handleLogout = () => {
     localStorage.removeItem("vencome_token");
     localStorage.removeItem("vencome_refresh");
