@@ -128,7 +128,7 @@ export default function SavedSpaces() {
                     src={
                       property.coverImage ||
                       property.images?.[0] ||
-                      "/placeholder.jpg"
+                      "/placeholder.svg"
                     }
                     alt={property.title}
                     style={{

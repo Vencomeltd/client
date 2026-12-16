@@ -3293,6 +3293,7 @@ export default function CreateSpace() {
                                 onWheel={(event) => event.target.blur()}
                                 style={{
                                   flex: 1,
+                                  minWidth: 0,
                                   padding: "10px 14px",
                                   borderRadius: "8px",
                                   border: "1.5px solid #E5E7EB",
@@ -4708,14 +4709,12 @@ export default function CreateSpace() {
                 <div className="space-y-6">
                   <div className="overflow-hidden rounded-2xl border border-[#E5E7EB]">
                     <img
-                      src={
-                        form.photoUrls?.[0] ||
-                        (form.images?.[0]
-                          ? form.images[0] instanceof File
-                            ? URL.createObjectURL(form.images[0])
-                            : form.images[0]
-                          : "/placeholder.jpg")
-                      }
+                      src={(() => {
+                        const photos = form.photoUrls?.length ? form.photoUrls : form.images || [];
+                        const cover = photos[form.coverImageIndex ?? 0] || photos[0];
+                        if (!cover) return "/placeholder.svg";
+                        return cover instanceof File ? URL.createObjectURL(cover) : cover;
+                      })()}
                       alt={form.title}
                       className="h-64 w-full object-cover"
                     />
@@ -4914,13 +4913,14 @@ export default function CreateSpace() {
               </button>
             </div>
           ) : null}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-h-[48px] items-center">
+          {/* Phones: draft row on top, then Back and Continue side by side. */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap sm:justify-between">
+            <div className="order-2 flex items-center empty:hidden sm:order-none sm:min-h-[48px] sm:empty:flex">
               {flow.indexOf(step) > 0 ? (
                 <button
                   type="button"
                   onClick={previousStep}
-                  className="inline-flex min-h-[44px] w-full flex-1 items-center justify-center gap-2 rounded-[10px] border-[1.5px] border-[#E5E7EB] px-4 py-3 text-[14px] font-medium text-[#111827] transition hover:border-[#0A1628] sm:w-auto sm:flex-none"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border-[1.5px] border-[#E5E7EB] px-4 py-3 text-[14px] font-medium text-[#111827] transition hover:border-[#0A1628]"
                 >
                   <ChevronLeft size={16} />
                   Back
@@ -4928,7 +4928,7 @@ export default function CreateSpace() {
               ) : null}
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="order-1 flex w-full flex-wrap items-center gap-3 sm:order-none sm:w-auto">
               <button
                 type="button"
                 onClick={() => saveDraft(false)}
@@ -4951,7 +4951,7 @@ export default function CreateSpace() {
                 {savingDraft ? <Loader2 size={14} className="animate-spin" /> : null}
                 {savingDraft ? "Saving..." : "Save Draft"}
               </button>
-              <p className="text-center text-[13px] text-[#6B7280]">
+              <p className="hidden text-center text-[13px] text-[#6B7280] sm:block">
                 Step {flow.indexOf(step) + 1} of {flow.length}
               </p>
               {draftNotice && (
@@ -4962,7 +4962,7 @@ export default function CreateSpace() {
             </div>
 
             {step < 14 ? (
-              <div className="flex w-full items-center gap-3 sm:w-auto">
+              <div className="order-3 flex min-w-0 flex-1 items-center justify-end gap-2 sm:order-none sm:flex-none sm:gap-3">
               {step >= 4 && (
                 <button
                   type="button"
@@ -4975,14 +4975,14 @@ export default function CreateSpace() {
               <button
                 type="button"
                 onClick={nextStep}
-                className="inline-flex min-h-[44px] w-full flex-1 items-center justify-center gap-2 rounded-[10px] bg-[#305CDE] px-7 py-3 text-[15px] font-semibold text-white transition hover:bg-[#254FC7] sm:w-auto sm:flex-none"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-[10px] bg-[#305CDE] px-4 py-3 text-[15px] font-semibold text-white transition hover:bg-[#254FC7] sm:flex-none sm:px-7"
               >
                 Continue
                 <ChevronRight size={16} />
               </button>
               </div>
             ) : (
-              <div className="w-full sm:w-auto">
+              <div className="order-3 min-w-0 flex-1 sm:order-none sm:flex-none">
                 {error && (
                   <div
                     style={{
