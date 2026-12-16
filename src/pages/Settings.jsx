@@ -1049,7 +1049,7 @@ export default function Settings() {
                 </div>
               ) : (
                 <>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(130px, 100%), 1fr))", gap: "14px", marginBottom: "24px" }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(115px, 100%), 1fr))", gap: "14px", marginBottom: "24px" }}>
                     {/* Google Calendar — the real, working option */}
                     <div style={{
                       border: googleCalendar?.connected ? "1.5px solid rgba(22,163,74,0.4)" : "1.5px solid #2E58EC",
