@@ -198,9 +198,6 @@ const inputClassName =
 const textareaClassName =
   "w-full rounded-[10px] border-[1.5px] border-[#E5E7EB] bg-white px-4 py-3 text-[15px] text-[#111827] outline-none transition focus:border-[#0A1628] focus:shadow-[0_0_0_3px_rgba(10,22,40,0.08)]";
 
-const optionCardClassName =
-  "rounded-xl border-[1.5px] border-[#E5E7EB] bg-white p-4 text-left transition hover:border-[#305CDE]";
-
 const sectionTitleClassName = "text-[20px] font-bold text-[#0A1628]";
 
 const defaultState = {
@@ -1758,8 +1755,8 @@ export default function CreateSpace() {
             {step === 1 ? (
               <div>
                 <SectionHeader
-                  title="Choose a Category"
-                  subtitle="Select the type of commercial space you want to list so guests can discover it more easily."
+                  title="Your space"
+                  subtitle="Tell us what you're listing, then pick its categories so guests can find it."
                 />
 
                 <div className="mb-8">
@@ -1767,7 +1764,8 @@ export default function CreateSpace() {
                   <p className="mb-3 text-[13px] leading-6 text-[#6B7280]">
                     Not sure? If you rent out one space, choose a single space. If your building has several rooms or suites that you rent separately, choose the building option and you will add each room after the building is saved.
                   </p>
-                  <div role="radiogroup" aria-label="Listing type" className="grid gap-3 sm:grid-cols-2">
+                  {/* Radio rows, so this choice doesn't read as two more category cards. */}
+                  <div role="radiogroup" aria-label="Listing type" className="divide-y divide-[#E5E7EB] overflow-hidden rounded-xl border border-[#E5E7EB] bg-[#F9FAFB]">
                     {LISTING_TYPE_OPTIONS.map((option) => {
                       const selected = form.listingType === option.id;
                       return (
@@ -1777,14 +1775,22 @@ export default function CreateSpace() {
                           role="radio"
                           aria-checked={selected}
                           onClick={() => updateField("listingType", option.id)}
-                          className={`${optionCardClassName} ${selected ? "!border-[#0A1628] bg-[rgba(10,22,40,0.03)] ring-1 ring-[#0A1628]" : ""}`}
+                          className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors ${selected ? "bg-white" : "hover:bg-white"}`}
                         >
-                          <p className="text-[15px] font-bold text-[#0A1628]">{option.title}</p>
-                          <p className="mt-1 text-[13px] leading-6 text-[#6B7280]">{option.description}</p>
+                          <span aria-hidden="true" className={`mt-1 h-4 w-4 shrink-0 rounded-full bg-white ${selected ? "border-[5px] border-[#0A1628]" : "border border-[#9CA3AF]"}`} />
+                          <span>
+                            <span className="block text-[14px] font-bold text-[#0A1628]">{option.title}</span>
+                            <span className="block text-[13px] leading-6 text-[#6B7280]">{option.description}</span>
+                          </span>
                         </button>
                       );
                     })}
                   </div>
+                </div>
+
+                <div className="mb-4 border-t border-[#E5E7EB] pt-8">
+                  <p className="mb-1 text-[15px] font-bold text-[#0A1628]">Choose your categories</p>
+                  <p className="text-[13px] leading-6 text-[#6B7280]">Pick every category that fits your space.</p>
                 </div>
 
                 {loadingCategories ? (
