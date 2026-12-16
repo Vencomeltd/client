@@ -107,21 +107,19 @@ export default function Notifications() {
     <DashboardLayout title="Notifications">
     <div className="notifications-page">
       <div className="notif-container">
-        {/* Header */}
-        <div className="notif-header">
-          <div className="notif-header-left">
-            {unreadCount > 0 && (
+        {/* Header — only when there is something unread, otherwise it is an empty band */}
+        {unreadCount > 0 && (
+          <div className="notif-header">
+            <div className="notif-header-left">
               <span className="notif-badge">{unreadCount} unread</span>
-            )}
-          </div>
-          <div className="notif-header-actions">
-            {unreadCount > 0 && (
+            </div>
+            <div className="notif-header-actions">
               <button className="btn-text" onClick={handleMarkAllRead}>
                 Mark all read
               </button>
-            )}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Filter tabs */}
         <div className="notif-tabs">
