@@ -153,10 +153,66 @@ function PlanForm({ listing, onSaved, onCancel }) {
   );
 }
 
+const shortDay = (key) =>
+  new Date(`${key}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const fullDate = (value) => new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+function Members({ members }) {
+  if (!members) return null;
+  return (
+    <section className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5">
+      <h2 className="text-base font-bold text-gray-900">Your members</h2>
+      {members.length === 0 ? (
+        <p className="mt-2 text-sm text-gray-500">No one has joined yet.</p>
+      ) : (
+        <ul className="mt-3 flex flex-col divide-y divide-gray-100">
+          {members.map((member) => (
+            <li key={member.id} className="py-3 first:pt-0 last:pb-0">
+              <p className="break-words text-sm font-semibold text-gray-900">
+                {member.name} <span className="font-normal text-gray-500">· {member.listing}</span>
+              </p>
+              <p className="mt-0.5 text-xs text-gray-500">
+                Member since {fullDate(member.since)}
+                {member.paidUntil ? ` · paid until ${fullDate(member.paidUntil)}` : ""}
+                {member.endsAt ? ` · ends ${fullDate(member.endsAt)}` : ""}
+              </p>
+              <p className="mt-1.5 text-xs font-semibold text-gray-600">Days picked ahead</p>
+              {member.days.length === 0 ? (
+                <p className="text-xs text-gray-500">None yet.</p>
+              ) : (
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {member.days.map((day) => (
+                    <span key={day} className="rounded-md bg-[#EEF2FF] px-2 py-1 text-xs font-semibold text-[#305CDE]">
+                      {shortDay(day)}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export default function HostMemberships() {
   const [listings, setListings] = useState(null);
+  const [members, setMembers] = useState(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(null);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await apiFetch("/memberships/host/members");
+        const data = await res.json();
+        if (res.ok) setMembers(data.members);
+      } catch {
+        // The plans below still work without this list.
+      }
+    })();
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -226,6 +282,8 @@ export default function HostMemberships() {
             </section>
           );
         })}
+
+        <Members members={members} />
       </div>
     </DashboardLayout>
   );
