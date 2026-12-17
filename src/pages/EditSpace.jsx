@@ -9,6 +9,7 @@ import PriceTaxFields from "../components/PriceTaxFields";
 import { vatPayload, vatFormState, minimumTermPayload } from "../utils/vatForm";
 import { minBookingHoursPayload } from "../utils/minBookingHours";
 import BuildingRoomsEditor from "../components/BuildingRoomsEditor";
+import MemberDaysNotice from "../components/MemberDaysNotice";
 import { BUILDING_SKIPPED_FIELDS, ROOM_SKIPPED_FIELDS, roomFeaturesProblem, roomUnitDetails } from "../utils/buildingListing";
 
 // Price options that have VAT / utilities settings (annual has none).
@@ -26,6 +27,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [successModal, setSuccessModal] = useState(false);
+  const [memberDays, setMemberDays] = useState([]);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState(null);
@@ -492,6 +494,8 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
         throw new Error(message);
       }
 
+      const saved = await response.json().catch(() => ({}));
+      setMemberDays(saved.memberDays || []);
       setSuccessModal(true);
     } catch (err) {
       // fetch() itself throws a TypeError (not an HTTP error response) when
@@ -2575,6 +2579,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
               >
                 Your changes have been saved successfully.
               </p>
+              <MemberDaysNotice days={memberDays} />
               <div style={{ display: "flex", gap: "12px", justifyContent: "center" }}>
                 <button
                   onClick={goBack}
