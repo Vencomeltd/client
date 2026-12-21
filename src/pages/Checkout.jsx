@@ -12,7 +12,7 @@ if (!import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY) {
 }
 const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY);
 
-const UNIT_WORD = { hour: "hour", day: "night", week: "week", month: "month", year: "year" };
+const UNIT_WORD = { hour: "hour", halfday: "half day", day: "night", week: "week", month: "month", year: "year" };
 
 // "Wed 4 Nov, 10:00–13:00" for a same-day booking, otherwise "4 Nov – 5 Nov".
 function formatSeriesDate({ checkIn, checkOut }) {
