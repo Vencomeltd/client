@@ -1299,7 +1299,7 @@ export default function BookingDetails() {
   // pricingUnit/totalUnits cover every duration type (day/week/month/year/
   // hour), not just nightly stays -- falls back to the nights approximation
   // above for older bookings made before these fields existed.
-  const UNIT_WORD = { hour: "hour", day: "night", week: "week", month: "month", year: "year" };
+  const UNIT_WORD = { hour: "hour", halfday: "half day", day: "night", week: "week", month: "month", year: "year" };
   const durationUnits = booking.totalUnits ?? nights;
   const durationWord = UNIT_WORD[booking.pricingUnit] || "night";
   const durationLabel = `${durationUnits} ${durationWord}${durationUnits !== 1 ? "s" : ""}`;

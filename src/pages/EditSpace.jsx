@@ -7,6 +7,8 @@ import { COUNTRIES } from "../components/CountrySelect";
 import DepositSection, { depositPolicyPayload, depositPolicyFromListing } from "../components/DepositSection";
 import PriceTaxFields from "../components/PriceTaxFields";
 import { vatPayload, vatFormState, minimumTermPayload } from "../utils/vatForm";
+import { addHalfDay, halfDayFormState, halfDayProblem } from "../utils/halfDay";
+import HalfDayFields from "../components/HalfDayFields";
 import { minBookingHoursPayload } from "../utils/minBookingHours";
 import BuildingRoomsEditor from "../components/BuildingRoomsEditor";
 import { BUILDING_SKIPPED_FIELDS, ROOM_SKIPPED_FIELDS, roomFeaturesProblem, roomUnitDetails } from "../utils/buildingListing";
@@ -177,6 +179,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
             // A VAT-set price: show what the host entered, not the core.
             if (pricing[key].enabled) Object.assign(pricing[key], vatFormState(p.pricing.vat?.[key]));
           });
+          if (pricing.daily.enabled) pricing.daily.halfDay = halfDayFormState(p.pricing);
           if (pricing.monthly?.enabled && p.pricing.minimumTermMonths) {
             pricing.monthly.minimumTermMonths = String(p.pricing.minimumTermMonths);
           }
@@ -346,6 +349,11 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
       alert(featuresProblem);
       return;
     }
+    const halfProblem = halfDayProblem(formData.pricing.daily);
+    if (halfProblem) {
+      alert(halfProblem);
+      return;
+    }
     setSaving(true);
     try {
       const token = localStorage.getItem("vencome_token");
@@ -359,6 +367,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
           if (key === "monthly") flatPricing.minimumTermMonths = minimumTermPayload(val);
         }
       });
+      addHalfDay(flatPricing, formData.pricing.daily);
       // Always send this explicitly (even empty) -- the server replaces
       // property.pricing wholesale on save, so omitting it here would
       // silently wipe out any customDayPricing set previously.
@@ -1266,6 +1275,14 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
                     }
                   />
                 </div>
+              )}
+              {key === "daily" && formData.pricing.daily?.enabled && (
+                <HalfDayFields
+                  value={formData.pricing.daily.halfDay}
+                  onChange={(halfDay) =>
+                    setFormData((prev) => ({ ...prev, pricing: { ...prev.pricing, daily: { ...prev.pricing.daily, halfDay } } }))
+                  }
+                />
               )}
               {key === "hourly" && formData.pricing.hourly?.enabled && (
                 <label style={{ flexBasis: "100%", display: "flex", alignItems: "center", gap: "8px", fontSize: "14px", color: "#374151" }}>

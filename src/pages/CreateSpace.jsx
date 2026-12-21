@@ -29,6 +29,8 @@ import DayOfWeekPricing from "../components/DayOfWeekPricing";
 import BlockDatesEditor from "../components/BlockDatesEditor";
 import PriceTaxFields from "../components/PriceTaxFields";
 import { vatPayload, minimumTermPayload } from "../utils/vatForm";
+import { addHalfDay, halfDayProblem } from "../utils/halfDay";
+import HalfDayFields from "../components/HalfDayFields";
 import { minBookingHoursPayload } from "../utils/minBookingHours";
 import { BUILDING_SKIPPED_FIELDS, ROOM_SKIPPED_FIELDS, roomFeaturesProblem, roomUnitDetails } from "../utils/buildingListing";
 
@@ -1227,6 +1229,12 @@ export default function CreateSpace() {
     }
     setPublishIssueStep(null);
 
+    const halfProblem = halfDayProblem(form.pricing?.daily);
+    if (halfProblem) {
+      setError(halfProblem);
+      return;
+    }
+
     setIsLoading(true);
     setIsPublishing(true);
     setError("");
@@ -1245,6 +1253,8 @@ export default function CreateSpace() {
           if (key === "monthly") flatPricing.minimumTermMonths = minimumTermPayload(val);
         }
       });
+
+      addHalfDay(flatPricing, form.pricing?.daily);
 
       if (form.customDayPricingEnabled && form.customDayPricing?.length > 0) {
         flatPricing.customDayPricing = form.customDayPricing;
@@ -3324,6 +3334,16 @@ export default function CreateSpace() {
                                 }))
                               }
                             />
+                            {key === "daily" && (
+                              <div style={{ marginTop: "12px" }}>
+                                <HalfDayFields
+                                  value={form.pricing.daily.halfDay}
+                                  onChange={(halfDay) =>
+                                    setForm((prev) => ({ ...prev, pricing: { ...prev.pricing, daily: { ...prev.pricing.daily, halfDay } } }))
+                                  }
+                                />
+                              </div>
+                            )}
                             {key === "hourly" && (
                               <label style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "12px", fontSize: "14px", color: "#374151" }}>
                                 Minimum booking
