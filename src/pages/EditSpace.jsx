@@ -73,7 +73,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
     country: "",
     postcode: "",
     neighborhood: "",
-    subcategory: "",
+    subcategories: [],
     lat: null,
     lng: null,
     photos: [],
@@ -114,6 +114,22 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
     rules: "",
     listingTerms: "",
   });
+
+  const toggleSubcategory = (name) =>
+    setFormData((prev) => ({
+      ...prev,
+      subcategories: prev.subcategories.includes(name)
+        ? prev.subcategories.filter((x) => x !== name)
+        : [...prev.subcategories, name],
+    }));
+
+  // The chosen categories' subcategories, then any saved one that isn't among
+  // them (typed by hand, or left from a category since removed).
+  const offeredSubcategories = allCategories
+    .filter((cat) => formData.categoryIds.includes(cat._id))
+    .flatMap((cat) => (cat.subcategories || []).map((sub) => sub.name));
+  const subcategoryChoices = [...new Set([...offeredSubcategories, ...formData.subcategories])];
+
 
   useEffect(() => {
     const fetchProperty = async () => {
@@ -179,7 +195,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
           country: (p.location?.country || "").replace(/^(?:ðŸ|\p{Regional_Indicator})[^A-Za-z]*/u, ""),
           postcode: p.location?.postcode || "",
           neighborhood: p.location?.neighborhood || "",
-          subcategory: p.subcategory || "",
+          subcategories: p.subcategories?.length ? p.subcategories : [p.subcategory].filter(Boolean),
           lat: p.coordinates?.lat || p.coordinates?.latitude || null,
           lng: p.coordinates?.lng || p.coordinates?.longitude || null,
           photos: [],
@@ -375,7 +391,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
           neighborhood: formData.neighborhood || "",
         })
       );
-      payload.append("subcategory", formData.subcategory || "");
+      payload.append("subcategories", JSON.stringify(formData.subcategories));
       if (!room && formData.categoryIds.length) {
         payload.append("categories", JSON.stringify(formData.categoryIds));
       }
@@ -1945,6 +1961,41 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
                 );
               })}
           </div>
+          {subcategoryChoices.length > 0 && (
+            <>
+              <h4 style={{ fontSize: "13px", fontWeight: "700", color: "#0A1628", margin: "20px 0 4px" }}>
+                Subcategories <span style={{ fontWeight: 400, color: "#6B7280" }}>(optional)</span>
+              </h4>
+              <p style={{ fontSize: "12px", color: "#6B7280", marginBottom: "12px" }}>
+                Pick all that apply. They help your space show up in searches.
+              </p>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                {subcategoryChoices.map((name) => {
+                  const selected = formData.subcategories.includes(name);
+                  return (
+                    <button
+                      key={name}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => toggleSubcategory(name)}
+                      style={{
+                        padding: "8px 14px",
+                        borderRadius: "9999px",
+                        fontSize: "12px",
+                        fontWeight: "600",
+                        border: selected ? "1.5px solid #0A1628" : "1.5px solid #E5E7EB",
+                        background: selected ? "#0A1628" : "#fff",
+                        color: selected ? "#fff" : "#111827",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {name}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
         </div>
         )}
 
@@ -2089,37 +2140,6 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
             />
             <p style={{ fontSize: "12px", color: "#6B7280", marginTop: "6px" }}>
               Helps your space show up on location-specific search pages.
-            </p>
-          </div>
-          <div style={{ marginTop: "16px" }}>
-            <label
-              style={{
-                fontSize: "13px",
-                fontWeight: "600",
-                color: "#374151",
-                display: "block",
-                marginBottom: "6px",
-              }}
-            >
-              Subcategory <span style={{ fontWeight: 400, color: "#6B7280" }}>(optional)</span>
-            </label>
-            <input
-              type="text"
-              value={formData.subcategory}
-              onChange={(e) => setFormData((prev) => ({ ...prev, subcategory: e.target.value }))}
-              placeholder="e.g. Nail Studio, Hair Chair"
-              style={{
-                width: "100%",
-                padding: "10px 14px",
-                borderRadius: "8px",
-                border: "1.5px solid #E5E7EB",
-                fontSize: "14px",
-                outline: "none",
-                boxSizing: "border-box",
-              }}
-            />
-            <p style={{ fontSize: "12px", color: "#6B7280", marginTop: "6px" }}>
-              Also helps your space show up on location-specific search pages, alongside neighborhood.
             </p>
           </div>
         </div>
