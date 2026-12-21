@@ -176,7 +176,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
             .filter(Boolean),
           address: p.location?.address || "",
           city: p.location?.city || "",
-          country: p.location?.country || "",
+          country: (p.location?.country || "").replace(/^(?:ðŸ|\p{Regional_Indicator})[^A-Za-z]*/u, ""),
           postcode: p.location?.postcode || "",
           neighborhood: p.location?.neighborhood || "",
           subcategory: p.subcategory || "",
@@ -2053,8 +2053,8 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
               >
                 <option value="">Select country</option>
                 {COUNTRIES.map((c) => (
-                  <option key={c.value} value={c.label.replace(/^\p{Emoji_Presentation}+\s*/u, "")}>
-                    {c.label.replace(/^\p{Emoji_Presentation}+\s*/u, "")}
+                  <option key={c.value} value={c.label}>
+                    {c.label}
                   </option>
                 ))}
               </select>
