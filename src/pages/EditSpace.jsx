@@ -8,6 +8,7 @@ import DepositSection, { depositPolicyPayload, depositPolicyFromListing } from "
 import PriceTaxFields from "../components/PriceTaxFields";
 import { vatPayload, vatFormState, minimumTermPayload } from "../utils/vatForm";
 import { addHalfDay, halfDayFormState, halfDayProblem } from "../utils/halfDay";
+import ExtraVatFields from "../components/ExtraVatFields";
 import HalfDayFields from "../components/HalfDayFields";
 import { minBookingHoursPayload } from "../utils/minBookingHours";
 import BuildingRoomsEditor from "../components/BuildingRoomsEditor";
@@ -1111,7 +1112,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
               {formData.extras.map((extra, index) => (
-                <div key={index} style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+                <div key={index} style={{ display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "center" }}>
                   <input
                     type="text"
                     placeholder="Add-on name (e.g. Projector, Catering)"
@@ -1151,6 +1152,14 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
                       }}
                     />
                   </div>
+                  <ExtraVatFields
+                    extra={extra}
+                    onChange={(patch) => {
+                      const updated = [...formData.extras];
+                      updated[index] = { ...updated[index], ...patch };
+                      setFormData((prev) => ({ ...prev, extras: updated }));
+                    }}
+                  />
                   <button
                     type="button"
                     aria-label="Remove add-on"

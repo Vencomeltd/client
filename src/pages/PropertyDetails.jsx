@@ -42,7 +42,7 @@ import PlatformReviewModal from "../components/PlatformReviewModal";
 import { minBookingHoursOf, rangeShorterThanMinimum } from "../utils/minBookingHours";
 import { calculateDailyPriceWithBreakdown, calculateHourlyPriceWithBreakdown, getLowestWeeklyRate } from "../utils/dayPricing";
 import { getResponsiveImageProps, optimizedImageUrl } from "../utils/responsiveImage";
-import { quote as quotePrice } from "../utils/vatPricing";
+import { addExtras, quote as quotePrice } from "../utils/vatPricing";
 import {
   recurringDays,
   recurringBookings,
@@ -904,6 +904,8 @@ export default function PropertyDetails() {
     weekdays: [],
   });
   const [guests, setGuests] = useState(1);
+  // Names of the add-ons the guest ticked (single bookings only).
+  const [chosenAddOns, setChosenAddOns] = useState([]);
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingError, setBookingError] = useState(null);
   const [bookingSuccess, setBookingSuccess] = useState(false);
@@ -1460,12 +1462,14 @@ export default function PropertyDetails() {
   // server prices the booking with).
   const bookingQuote = useMemo(() => {
     if (!(bookingMetrics.subtotal > 0) || !selectedTier) return null;
-    return quotePrice({
+    const quote = quotePrice({
       corePence: Math.round(bookingMetrics.subtotal * 100),
       quantity: bookingMetrics.units,
       tax: property?.pricing?.vat?.[VAT_KEY_BY_UNIT[selectedTier.unit]],
     });
-  }, [bookingMetrics, selectedTier, property?.pricing?.vat]);
+    const ticked = bookingMode === "single" ? (property?.extras || []).filter((e) => chosenAddOns.includes(e.name)) : [];
+    return addExtras(quote, ticked);
+  }, [bookingMetrics, selectedTier, property?.pricing?.vat, property?.extras, chosenAddOns, bookingMode]);
 
   // A listing with a minimum term books monthly as a lease, paid month by
   // month (server: POST /bookings/lease). Each month is priced on its own.
@@ -1819,7 +1823,7 @@ export default function PropertyDetails() {
       formData.append("checkIn", ranges[0].checkIn);
       formData.append("checkOut", ranges[0].checkOut);
       formData.append("guests", guests);
-      formData.append("extras", JSON.stringify([]));
+      formData.append("extras", JSON.stringify(chosenAddOns));
       if (selectedTier?.unit) {
         formData.append("pricingUnit", selectedTier.unit);
       }
@@ -2211,6 +2215,8 @@ export default function PropertyDetails() {
                 recurringPreview={recurringPreview}
                 guests={guests}
                 onGuestsChange={setGuests}
+                chosenAddOns={chosenAddOns}
+                onChosenAddOnsChange={setChosenAddOns}
                 bookingLoading={bookingLoading}
                 bookingError={bookingError}
                 onBook={handleBookClick}
@@ -3988,12 +3994,13 @@ const VAT_KEY_BY_UNIT = { hour: "hourly", halfday: "halfDay", day: "daily", week
 // Core / utilities / VAT lines for the booking panel, when there is more
 // than the core price to show.
 function PriceBreakdownLines({ q }) {
-  if (!q || (!q.utilitiesPence && !q.vatPence)) return null;
+  if (!q || (!q.utilitiesPence && !q.vatPence && !q.extrasPence)) return null;
   const gbp = (pence) => `£${(pence / 100).toFixed(2)}`;
   const rows = [
     ["Core price", q.corePence],
     ...(q.utilitiesPence ? [["Utilities", q.utilitiesPence]] : []),
-    ...(q.vatPence ? [[`VAT at ${q.vatRatePct}%`, q.vatPence]] : []),
+    ...(q.extrasPence ? [["Add-ons", q.extrasPence]] : []),
+    ...(q.vatPence ? [[q.extrasVatPence ? "VAT" : `VAT at ${q.vatRatePct}%`, q.vatPence]] : []),
   ];
   return rows.map(([label, amount]) => (
     <div key={label} style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", color: "#6B7280", marginBottom: "4px" }}>
@@ -4196,6 +4203,8 @@ function BookingSidebar({
   recurringPreview,
   guests,
   onGuestsChange,
+  chosenAddOns,
+  onChosenAddOnsChange,
   bookingLoading,
   bookingError,
   onBook,
@@ -4779,6 +4788,27 @@ function BookingSidebar({
           </p>
         ) : null}
       </div>
+
+      {!leaseQuote && bookingMode === "single" && (property?.extras || []).some((e) => e.name) && (
+        <div style={{ marginBottom: 16 }}>
+          <p style={{ fontSize: 13, fontWeight: 600, color: "#374151", margin: "0 0 8px" }}>Add-ons</p>
+          {property.extras.filter((e) => e.name).map((extra) => (
+            <label key={extra.name} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, marginBottom: 6, cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                checked={chosenAddOns.includes(extra.name)}
+                onChange={(e) =>
+                  onChosenAddOnsChange(e.target.checked ? [...chosenAddOns, extra.name] : chosenAddOns.filter((n) => n !== extra.name))
+                }
+              />
+              <span style={{ flex: 1 }}>{extra.name}</span>
+              <span style={{ color: "#6B7280" }}>
+                £{Number(extra.price || 0).toFixed(2)}{extra.vatStatus === "excludes" ? " + VAT" : extra.vatStatus === "includes" ? " inc. VAT" : ""}
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
 
       {property?.unitsCount > 1 && unitAvailability ? (
         <div
