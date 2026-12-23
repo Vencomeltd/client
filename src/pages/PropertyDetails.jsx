@@ -56,6 +56,8 @@ import useSiteText from "../hooks/useSiteText";
 import { BuildingSummary, BuildingUnitsSection } from "../components/BuildingUnits";
 import MembershipOffer from "../components/MembershipOffer";
 import { fromPrice, isBuilding, unitAvailability as roomAvailability, unitsAvailableText } from "../utils/buildingListing";
+import { halfDaySlots } from "../utils/halfDay";
+import HalfDayPicker from "../components/HalfDayPicker";
 
 const BRAND = {
   navy: "#0A1628",
@@ -617,6 +619,11 @@ const getBookingMetrics = (tier, selectedDays, checkIn, checkOut, selectedStartD
     };
   }
 
+  if (tier.unit === "halfday") {
+    if (!checkIn || !checkOut) return { units: 0, label: "", breakdown: "", subtotal: 0 };
+    return { units: 1, label: "1 half day", breakdown: formatBreakdown(1, "half day", tier.price, tier.price), subtotal: tier.price };
+  }
+
   if (!selectedDays) return { units: 0, label: "", breakdown: "", subtotal: 0 };
 
   // DAY tier: the customer clicks individual calendar days they want to use
@@ -690,6 +697,7 @@ const getBookingMetrics = (tier, selectedDays, checkIn, checkOut, selectedStartD
 
 const DURATION_BY_UNIT = {
   hour: "hourly",
+  halfday: "halfDay",
   day: "daily",
   week: "weekly",
   month: "monthly",
@@ -920,8 +928,9 @@ export default function PropertyDetails() {
   const calendarRef = useRef(null);
   const propertyView = useMemo(() => normalizePropertyData(property), [property]);
   const enabledPricingOptions = property
-    ? ["hourly", "daily", "weekly", "monthly", "annual"]
+    ? ["hourly", "halfDay", "daily", "weekly", "monthly", "annual"]
         .map((key) => {
+          if (key === "halfDay" && !halfDaySlots(property.pricing).length) return null;
           let price = null;
 
           const val = property.pricing?.[key];
@@ -948,6 +957,7 @@ export default function PropertyDetails() {
             key,
             label: {
               hourly: "Per Hour",
+              halfDay: "Half Day",
               daily: "Per Day",
               weekly: "Per Week",
               monthly: "Per Month",
@@ -956,6 +966,7 @@ export default function PropertyDetails() {
             price,
             unit: {
               hourly: "/hr",
+              halfDay: "/half day",
               daily: "/day",
               weekly: "/week",
               monthly: "/month",
@@ -999,6 +1010,12 @@ export default function PropertyDetails() {
           price: getPriceForDisplay("hourly"),
           label: "Per Hour",
           min: "1 hour minimum",
+        },
+        {
+          unit: "halfday",
+          price: halfDaySlots(property?.pricing).length ? getPriceForDisplay("halfDay") : null,
+          label: "Half Day",
+          min: "Morning or afternoon",
         },
         {
           unit: "day",
@@ -1336,7 +1353,7 @@ export default function PropertyDetails() {
     }
   }, [property, enabledPricingOptions, selectedDurationType]);
 
-  const unitMap = { hourly: "hour", daily: "day", weekly: "week", monthly: "month", annual: "year" };
+  const unitMap = { hourly: "hour", halfDay: "halfday", daily: "day", weekly: "week", monthly: "month", annual: "year" };
   const targetUnit = unitMap[selectedDurationType] || "hour";
   const selectedTier = pricingOptions?.find((t) => t.unit === targetUnit) || pricingOptions?.[0];
 
@@ -1632,14 +1649,15 @@ export default function PropertyDetails() {
     setCheckIn(value);
     setBookingError(null);
     setBookingSuccess(false);
-    if (value) setSelectedStartDate(new Date(value));
+    // A half-day slot is exact times: the date sync must not rewrite it.
+    if (value && selectedDurationType !== "halfDay") setSelectedStartDate(new Date(value));
   };
 
   const handleCheckOutChange = (value) => {
     setCheckOut(value);
     setBookingError(null);
     setBookingSuccess(false);
-    if (value) setSelectedEndDate(new Date(value));
+    if (value && selectedDurationType !== "halfDay") setSelectedEndDate(new Date(value));
   };
 
   // The actual booking submission. Split out from the click handler so the
@@ -2174,7 +2192,18 @@ export default function PropertyDetails() {
                 property={property}
                 enabledPricingOptions={enabledPricingOptions}
                 selectedDurationType={selectedDurationType}
-                onSelectDurationType={setSelectedDurationType}
+                onSelectDurationType={(key) => {
+                  // Half-day times are stored differently, so start again.
+                  if (key === "halfDay" || selectedDurationType === "halfDay") {
+                    setCheckIn("");
+                    setCheckOut("");
+                    setSelectedStartDate(null);
+                    setSelectedEndDate(null);
+                    setBookingMode("single");
+                  }
+                  setSelectedDurationType(key);
+                }}
+                takenRanges={(property?.unitsCount || 1) > 1 ? [] : [...(property?.blockedDates || []), ...bookedDates]}
                 bookingMode={bookingMode}
                 onBookingModeChange={setBookingMode}
                 checkIn={checkIn}
@@ -3961,7 +3990,7 @@ const WEEKDAY_CHIPS = [
   { day: 0, label: "Sun" },
 ];
 // pricing.vat key for a price tier's unit (annual has no VAT settings).
-const VAT_KEY_BY_UNIT = { hour: "hourly", day: "daily", week: "weekly", month: "monthly" };
+const VAT_KEY_BY_UNIT = { hour: "hourly", halfday: "halfDay", day: "daily", week: "weekly", month: "monthly" };
 
 // Core / utilities / VAT lines for the booking panel, when there is more
 // than the core price to show.
@@ -4160,6 +4189,7 @@ function BookingSidebar({
   enabledPricingOptions,
   selectedDurationType,
   onSelectDurationType,
+  takenRanges,
   bookingMode,
   onBookingModeChange,
   checkIn,
@@ -4288,7 +4318,23 @@ function BookingSidebar({
         </div>
       )}
 
-      {leaseQuote ? (
+      {selectedDurationType === "daily" && property?.availability?.openTime && property?.availability?.closeTime && (
+        <p style={{ margin: "-12px 0 16px", fontSize: "13px", fontWeight: "600", color: "#6B7280" }}>
+          Full day: {property.availability.openTime}–{property.availability.closeTime}
+        </p>
+      )}
+      {selectedDurationType === "halfDay" ? (
+        <HalfDayPicker
+          slots={halfDaySlots(property?.pricing)}
+          taken={takenRanges}
+          openDays={property?.availability?.openDays}
+          checkIn={checkIn}
+          onPick={(start, end) => {
+            onCheckInChange(start);
+            onCheckOutChange(end);
+          }}
+        />
+      ) : leaseQuote ? (
         <LeaseFields
           quote={leaseQuote}
           minimum={leaseMinimum}

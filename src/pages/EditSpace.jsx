@@ -7,6 +7,8 @@ import { COUNTRIES } from "../components/CountrySelect";
 import DepositSection, { depositPolicyPayload, depositPolicyFromListing } from "../components/DepositSection";
 import PriceTaxFields from "../components/PriceTaxFields";
 import { vatPayload, vatFormState, minimumTermPayload } from "../utils/vatForm";
+import { addHalfDay, halfDayFormState, halfDayProblem } from "../utils/halfDay";
+import HalfDayFields from "../components/HalfDayFields";
 import { minBookingHoursPayload } from "../utils/minBookingHours";
 import BuildingRoomsEditor from "../components/BuildingRoomsEditor";
 import MemberDaysNotice from "../components/MemberDaysNotice";
@@ -75,7 +77,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
     country: "",
     postcode: "",
     neighborhood: "",
-    subcategory: "",
+    subcategories: [],
     lat: null,
     lng: null,
     photos: [],
@@ -116,6 +118,22 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
     rules: "",
     listingTerms: "",
   });
+
+  const toggleSubcategory = (name) =>
+    setFormData((prev) => ({
+      ...prev,
+      subcategories: prev.subcategories.includes(name)
+        ? prev.subcategories.filter((x) => x !== name)
+        : [...prev.subcategories, name],
+    }));
+
+  // The chosen categories' subcategories, then any saved one that isn't among
+  // them (typed by hand, or left from a category since removed).
+  const offeredSubcategories = allCategories
+    .filter((cat) => formData.categoryIds.includes(cat._id))
+    .flatMap((cat) => (cat.subcategories || []).map((sub) => sub.name));
+  const subcategoryChoices = [...new Set([...offeredSubcategories, ...formData.subcategories])];
+
 
   useEffect(() => {
     const fetchProperty = async () => {
@@ -163,6 +181,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
             // A VAT-set price: show what the host entered, not the core.
             if (pricing[key].enabled) Object.assign(pricing[key], vatFormState(p.pricing.vat?.[key]));
           });
+          if (pricing.daily.enabled) pricing.daily.halfDay = halfDayFormState(p.pricing);
           if (pricing.monthly?.enabled && p.pricing.minimumTermMonths) {
             pricing.monthly.minimumTermMonths = String(p.pricing.minimumTermMonths);
           }
@@ -178,10 +197,10 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
             .filter(Boolean),
           address: p.location?.address || "",
           city: p.location?.city || "",
-          country: p.location?.country || "",
+          country: (p.location?.country || "").replace(/^(?:ðŸ|\p{Regional_Indicator})[^A-Za-z]*/u, ""),
           postcode: p.location?.postcode || "",
           neighborhood: p.location?.neighborhood || "",
-          subcategory: p.subcategory || "",
+          subcategories: p.subcategories?.length ? p.subcategories : [p.subcategory].filter(Boolean),
           lat: p.coordinates?.lat || p.coordinates?.latitude || null,
           lng: p.coordinates?.lng || p.coordinates?.longitude || null,
           photos: [],
@@ -332,6 +351,11 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
       alert(featuresProblem);
       return;
     }
+    const halfProblem = halfDayProblem(formData.pricing.daily);
+    if (halfProblem) {
+      alert(halfProblem);
+      return;
+    }
     setSaving(true);
     try {
       const token = localStorage.getItem("vencome_token");
@@ -345,6 +369,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
           if (key === "monthly") flatPricing.minimumTermMonths = minimumTermPayload(val);
         }
       });
+      addHalfDay(flatPricing, formData.pricing.daily);
       // Always send this explicitly (even empty) -- the server replaces
       // property.pricing wholesale on save, so omitting it here would
       // silently wipe out any customDayPricing set previously.
@@ -377,7 +402,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
           neighborhood: formData.neighborhood || "",
         })
       );
-      payload.append("subcategory", formData.subcategory || "");
+      payload.append("subcategories", JSON.stringify(formData.subcategories));
       if (!room && formData.categoryIds.length) {
         payload.append("categories", JSON.stringify(formData.categoryIds));
       }
@@ -1255,6 +1280,14 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
                   />
                 </div>
               )}
+              {key === "daily" && formData.pricing.daily?.enabled && (
+                <HalfDayFields
+                  value={formData.pricing.daily.halfDay}
+                  onChange={(halfDay) =>
+                    setFormData((prev) => ({ ...prev, pricing: { ...prev.pricing, daily: { ...prev.pricing.daily, halfDay } } }))
+                  }
+                />
+              )}
               {key === "hourly" && formData.pricing.hourly?.enabled && (
                 <label style={{ flexBasis: "100%", display: "flex", alignItems: "center", gap: "8px", fontSize: "14px", color: "#374151" }}>
                   Minimum booking
@@ -1949,6 +1982,41 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
                 );
               })}
           </div>
+          {subcategoryChoices.length > 0 && (
+            <>
+              <h4 style={{ fontSize: "13px", fontWeight: "700", color: "#0A1628", margin: "20px 0 4px" }}>
+                Subcategories <span style={{ fontWeight: 400, color: "#6B7280" }}>(optional)</span>
+              </h4>
+              <p style={{ fontSize: "12px", color: "#6B7280", marginBottom: "12px" }}>
+                Pick all that apply. They help your space show up in searches.
+              </p>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                {subcategoryChoices.map((name) => {
+                  const selected = formData.subcategories.includes(name);
+                  return (
+                    <button
+                      key={name}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => toggleSubcategory(name)}
+                      style={{
+                        padding: "8px 14px",
+                        borderRadius: "9999px",
+                        fontSize: "12px",
+                        fontWeight: "600",
+                        border: selected ? "1.5px solid #0A1628" : "1.5px solid #E5E7EB",
+                        background: selected ? "#0A1628" : "#fff",
+                        color: selected ? "#fff" : "#111827",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {name}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
         </div>
         )}
 
@@ -2057,8 +2125,8 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
               >
                 <option value="">Select country</option>
                 {COUNTRIES.map((c) => (
-                  <option key={c.value} value={c.label.replace(/^\p{Emoji_Presentation}+\s*/u, "")}>
-                    {c.label.replace(/^\p{Emoji_Presentation}+\s*/u, "")}
+                  <option key={c.value} value={c.label}>
+                    {c.label}
                   </option>
                 ))}
               </select>
@@ -2093,37 +2161,6 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
             />
             <p style={{ fontSize: "12px", color: "#6B7280", marginTop: "6px" }}>
               Helps your space show up on location-specific search pages.
-            </p>
-          </div>
-          <div style={{ marginTop: "16px" }}>
-            <label
-              style={{
-                fontSize: "13px",
-                fontWeight: "600",
-                color: "#374151",
-                display: "block",
-                marginBottom: "6px",
-              }}
-            >
-              Subcategory <span style={{ fontWeight: 400, color: "#6B7280" }}>(optional)</span>
-            </label>
-            <input
-              type="text"
-              value={formData.subcategory}
-              onChange={(e) => setFormData((prev) => ({ ...prev, subcategory: e.target.value }))}
-              placeholder="e.g. Nail Studio, Hair Chair"
-              style={{
-                width: "100%",
-                padding: "10px 14px",
-                borderRadius: "8px",
-                border: "1.5px solid #E5E7EB",
-                fontSize: "14px",
-                outline: "none",
-                boxSizing: "border-box",
-              }}
-            />
-            <p style={{ fontSize: "12px", color: "#6B7280", marginTop: "6px" }}>
-              Also helps your space show up on location-specific search pages, alongside neighborhood.
             </p>
           </div>
         </div>
