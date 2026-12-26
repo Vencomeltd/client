@@ -1,3 +1,4 @@
+import { getSessionId } from "./utils/siteEvents";
 import { useEffect } from "react";
 import { Meta, Links, Scripts, Outlet, ScrollRestoration, redirect } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -203,7 +204,7 @@ function useVisitorTracking() {
     try {
       if (sessionStorage.getItem("vencome_visit_tracked")) return;
       sessionStorage.setItem("vencome_visit_tracked", "1");
-      const sessionId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const sessionId = getSessionId();
       fetch(`${import.meta.env.VITE_API_URL}/track-visit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

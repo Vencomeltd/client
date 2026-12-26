@@ -6005,6 +6005,101 @@ function VisitorAnalyticsPanel() {
   );
 }
 
+// What visitors searched for (and what found nothing), and how many get from
+// searching to a paid booking -- from routes/siteEvents.js.
+function SearchAnalyticsPanel() {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [days, setDays] = useState(30);
+
+  useEffect(() => {
+    const load = async () => {
+      setLoading(true);
+      try {
+        const token = localStorage.getItem("vencome_token");
+        const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/analytics/searches?days=${days}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setData(res.ok ? await res.json() : null);
+      } catch {
+        setData(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, [days]);
+
+  const label = (row) => [row.q, row.category, row.subcategory].filter(Boolean).join(" · ") || "(all spaces)";
+  const top = data?.funnel?.[0]?.count || 0;
+  const searchList = (title, rows, empty, showResults) => (
+    <div>
+      <p className="mb-3 text-[12px] font-bold uppercase tracking-wide text-[#6B7280]">{title}</p>
+      {rows?.length ? (
+        <div className="flex flex-col gap-2">
+          {rows.map((row) => (
+            <div key={label(row)} className="flex items-center gap-3 text-[13px]">
+              <span className="min-w-0 flex-1 truncate text-[#374151]">{label(row)}</span>
+              {showResults && <span className="shrink-0 text-[12px] text-[#6B7280]">{row.results} found</span>}
+              <span className="w-10 shrink-0 text-right text-[12px] font-semibold text-[#0A1628]">{row.count}×</span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-[13px] text-[#6B7280]">{empty}</p>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="mb-6 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E7EB] px-5 py-4">
+        <div>
+          <h3 className="text-[15px] font-bold text-[#0A1628]">Searches and drop-off</h3>
+          <p className="mt-0.5 text-[12px] text-[#6B7280]">What people search for, and where they stop before booking</p>
+        </div>
+        <select
+          value={days}
+          onChange={(e) => setDays(Number(e.target.value))}
+          className="h-9 rounded-lg border border-[#E5E7EB] bg-white px-3 text-[13px] text-[#111827] outline-none"
+        >
+          <option value={7}>Last 7 days</option>
+          <option value={30}>Last 30 days</option>
+          <option value={90}>Last 90 days</option>
+          <option value={365}>Last year</option>
+        </select>
+      </div>
+      {loading ? (
+        <div className="px-5 py-8 text-center text-[13px] text-[#6B7280]">Loading...</div>
+      ) : !data ? (
+        <div className="px-5 py-8 text-center text-[13px] text-[#6B7280]">Could not load this report.</div>
+      ) : (
+        <div className="grid gap-6 p-5 md:grid-cols-3">
+          <div>
+            <p className="mb-3 text-[12px] font-bold uppercase tracking-wide text-[#6B7280]">Visitors at each step</p>
+            <div className="flex flex-col gap-3">
+              {(data.funnel || []).map((step) => (
+                <div key={step.step}>
+                  <div className="flex justify-between text-[13px]">
+                    <span className="text-[#374151]">{step.step}</span>
+                    <span className="font-semibold text-[#0A1628]">{step.count}</span>
+                  </div>
+                  <div className="mt-1 h-2 rounded-full bg-[#F3F4F6]">
+                    <div className="h-2 rounded-full bg-[#305CDE]" style={{ width: `${top ? Math.min(100, (step.count / top) * 100) : 0}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 text-[11px] text-[#9CA3AF]">The last two steps count bookings, not visitors.</p>
+          </div>
+          {searchList("Top searches", data.topSearches, "No searches yet in this range.", true)}
+          {searchList("Searches that found nothing", data.searchesWithNoResults, "None. Every search found something.", false)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AnalyticsSection({ chartData, categoryData, stats, bookings, livePayments, paymentStats, loading }) {
   const [chartRange, setChartRange] = useState("1Y");
 
@@ -6041,6 +6136,7 @@ function AnalyticsSection({ chartData, categoryData, stats, bookings, livePaymen
       </div>
 
       <VisitorAnalyticsPanel />
+      <SearchAnalyticsPanel />
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16, marginBottom: 24 }}>
         {statCards.map((card) => (
