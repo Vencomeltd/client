@@ -53,7 +53,10 @@ export default function AuthPage({ mode = "login" }) {
     () => typeof window !== "undefined" && window.innerWidth < 640
   );
   const [step, setStep] = useState("role");
-  const [role, setRole] = useState(null);
+  // Came from "List your space": they are a host, so sign-up starts on that
+  // choice and the page they land on afterwards is the create-space form.
+  const wantsToList = returnTo === "/create-space";
+  const [role, setRole] = useState(wantsToList ? "host" : null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState("");
@@ -973,14 +976,14 @@ export default function AuthPage({ mode = "login" }) {
                     {mode === "signup" ? (
                       <>
                         Already have an account?{" "}
-                        <Link to="/login" style={{ color: COLORS.blue, fontWeight: 700, textDecoration: "none" }}>
+                        <Link to="/login" state={returnTo ? { from: returnTo } : undefined} style={{ color: COLORS.blue, fontWeight: 700, textDecoration: "none" }}>
                           Log in
                         </Link>
                       </>
                     ) : (
                       <>
                         Don't have an account?{" "}
-                        <Link to="/signup" style={{ color: COLORS.blue, fontWeight: 700, textDecoration: "none" }}>
+                        <Link to="/signup" state={returnTo ? { from: returnTo } : undefined} style={{ color: COLORS.blue, fontWeight: 700, textDecoration: "none" }}>
                           Sign up
                         </Link>
                       </>
