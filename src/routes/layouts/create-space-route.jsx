@@ -19,6 +19,8 @@ export default function CreateSpaceLayout() {
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
           body: JSON.stringify({ isHost: true }),
         });
+        // An expired login is the same as signed out: sign in again and come back.
+        if (res.status === 401) return setState("signed-out");
         if (!res.ok) throw new Error("Role update failed");
         updateStoredUser({ isHost: true });
         setState("ready");
