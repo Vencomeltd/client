@@ -433,6 +433,7 @@
 //   );
 // }
 
+import { downloadPrivateFile } from "../utils/privateFile";
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { apiFetch } from "../utils/api";
@@ -727,20 +728,16 @@ function LeaseSignModal({
     }
     setPrintingOrDownloading(true);
     try {
-      const response = await fetch(leaseUrl);
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "lease-agreement.pdf";
-      link.click();
-      window.URL.revokeObjectURL(url);
+      // The lease has no public link: the server checks you are the guest,
+      // the host or an admin, then sends the file.
+      const extension = leaseUrl.match(/\.(pdf|docx?)$/i)?.[0] || ".pdf";
+      await downloadPrivateFile(`/bookings/${bookingId}/lease/file`, `lease-agreement${extension}`);
     } catch (err) {
       console.error("Failed to download lease:", err);
     } finally {
       setPrintingOrDownloading(false);
     }
-  }, [leaseUrl]);
+  }, [leaseUrl, bookingId]);
 
   const handlePrintLease = useCallback(() => {
     window.print();

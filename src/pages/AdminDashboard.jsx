@@ -1,3 +1,4 @@
+import { downloadPrivateFile } from "../utils/privateFile";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import Modal from "../components/Modal";
@@ -1523,6 +1524,23 @@ function UserDetailPanel({ user, onClose }) {
                 ) : (
                   <p style={{ fontSize: 13, color: "#9CA3AF" }}>None sent yet. Reminders go out Mondays and Thursdays for 2 weeks after sign-up.</p>
                 )}
+              </div>
+            )}
+
+            {detail?.user?.businessVerification?.idDocument && (
+              <div style={{ marginBottom: 20 }}>
+                <p style={{ fontSize: 13, fontWeight: 700, color: "#0A1628", marginBottom: 8 }}>Business verification</p>
+                <p style={{ fontSize: 13, color: "#374151", margin: "0 0 8px" }}>
+                  {detail.user.businessVerification.companyName || "Company not given"} · {detail.user.businessVerification.status || "submitted"}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => downloadPrivateFile(`/admin/verifications/${detail.user._id}/id-document`, "id-document").catch((err) => setError(err.message))}
+                  style={{ border: "1px solid #0A1628", background: "#fff", color: "#0A1628", borderRadius: 8, padding: "6px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+                >
+                  View ID document
+                </button>
+                <p style={{ fontSize: 11, color: "#9CA3AF", margin: "6px 0 0" }}>Private file. Each time it is opened is logged.</p>
               </div>
             )}
 
