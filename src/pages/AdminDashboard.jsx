@@ -4185,7 +4185,7 @@ function TeamSection({ onToast }) {
   );
 }
 
-const EMPTY_CATEGORY_FORM = { name: "", description: "", image: "", status: "published" };
+const EMPTY_CATEGORY_FORM = { name: "", description: "", image: "", status: "published", faqs: [] };
 const EMPTY_SUBCATEGORY_FORM = { name: "", description: "", image: "" };
 
 function CategoriesSection({ onToast }) {
@@ -4271,6 +4271,7 @@ function CategoriesSection({ onToast }) {
       description: category.description || "",
       image: category.image || "",
       status: category.status || "published",
+      faqs: category.faqs || [],
       subcategories: category.subcategories || [],
     });
     setFormError("");
@@ -4378,6 +4379,7 @@ function CategoriesSection({ onToast }) {
         description: form.description.trim(),
         image: form.image.trim() || undefined,
         status: form.status,
+        faqs: (form.faqs || []).filter((faq) => faq.question.trim() && faq.answer.trim()),
         subcategories: !editingId
           ? (form.subcategories || []).map(({ name, description, image }) => ({ name, description, image }))
           : undefined,
@@ -4551,9 +4553,49 @@ function CategoriesSection({ onToast }) {
             placeholder="Description"
             value={form.description}
             onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-            rows={3}
+            rows={6}
             style={{ border: "1px solid #E5E7EB", borderRadius: 10, padding: "10px 12px", fontSize: 14, resize: "vertical" }}
           />
+          <p style={{ margin: 0, fontSize: 12, color: "#6B7280", lineHeight: 1.5 }}>
+            Formatting: press Enter for a new paragraph. Start a line with ## for a heading, or with - for a bullet. Put **double stars** around words to make them bold.
+          </p>
+          <div style={{ border: "1px solid #E5E7EB", borderRadius: 10, padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
+            <strong style={{ fontSize: 14 }}>FAQ dropdowns (shown on this category page)</strong>
+            {(form.faqs || []).map((faq, index) => (
+              <div key={index} style={{ display: "flex", flexDirection: "column", gap: 6, paddingBottom: 10, borderBottom: "1px solid #F3F4F6" }}>
+                <input
+                  type="text"
+                  placeholder="Question"
+                  value={faq.question}
+                  maxLength={200}
+                  onChange={(e) => setForm((f) => ({ ...f, faqs: f.faqs.map((item, i) => (i === index ? { ...item, question: e.target.value } : item)) }))}
+                  style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: "8px 10px", fontSize: 14 }}
+                />
+                <textarea
+                  placeholder="Answer"
+                  value={faq.answer}
+                  maxLength={1500}
+                  rows={3}
+                  onChange={(e) => setForm((f) => ({ ...f, faqs: f.faqs.map((item, i) => (i === index ? { ...item, answer: e.target.value } : item)) }))}
+                  style={{ border: "1px solid #E5E7EB", borderRadius: 8, padding: "8px 10px", fontSize: 14, resize: "vertical" }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, faqs: f.faqs.filter((_, i) => i !== index) }))}
+                  style={{ alignSelf: "flex-start", background: "none", border: "none", color: "#B91C1C", fontSize: 13, cursor: "pointer", padding: 0 }}
+                >
+                  Remove this question
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={() => setForm((f) => ({ ...f, faqs: [...(f.faqs || []), { question: "", answer: "" }] }))}
+              style={{ alignSelf: "flex-start", border: "1px solid #305CDE", color: "#305CDE", background: "#fff", borderRadius: 8, padding: "8px 14px", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+            >
+              + Add a question
+            </button>
+          </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <input
               type="text"
