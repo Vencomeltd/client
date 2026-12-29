@@ -10,8 +10,42 @@ import VencomeLoader from "../components/Loader";
 import TagList from "../components/TagList";
 import { getLowestWeeklyRate } from "../utils/dayPricing";
 import useSiteText from "../hooks/useSiteText";
+import FormattedText from "../components/FormattedText";
+import CategoryFaqs from "../components/CategoryFaqs";
+import { shortDescription, stripFormatting } from "../utils/formatText";
 
 const SORT_OPTIONS = ["Relevance", "Price: Low to High", "Price: High to Low"];
+
+// A long description starts folded to a few lines with a Read more button, so
+// the listings stay near the top. The full text is always in the page.
+function CategoryDescription({ text }) {
+  const [open, setOpen] = useState(false);
+  const long = stripFormatting(text).length > 500;
+  const folded = long && !open;
+  const fade = "linear-gradient(to bottom, black 55%, transparent)";
+  return (
+    <div className="max-w-3xl text-base leading-7 text-gray-600">
+      <div
+        id="category-description"
+        className={folded ? "max-h-44 overflow-hidden" : undefined}
+        style={folded ? { WebkitMaskImage: fade, maskImage: fade } : undefined}
+      >
+        <FormattedText text={text} />
+      </div>
+      {long && (
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          aria-controls="category-description"
+          className="mt-2 min-h-[44px] text-[15px] font-semibold text-[#305CDE] hover:underline"
+        >
+          {open ? "Show less" : "Read more"}
+        </button>
+      )}
+    </div>
+  );
+}
 
 export async function loader({ params }) {
   const res = await fetch(`${import.meta.env.VITE_API_URL}/categories/${params.id}`);
@@ -44,8 +78,9 @@ export function meta({ data }) {
   const category = data?.category;
   if (!category) return [{ title: "Category | VenCome" }, { name: "robots", content: "noindex, follow" }];
   const title = `${category.name} Spaces | VenCome`;
-  const description =
-    category.description || `Browse ${category.name} spaces available to book on VenCome.`;
+  const description = category.description
+    ? shortDescription(category.description)
+    : `Browse ${category.name} spaces available to book on VenCome.`;
   const url = `https://www.vencome.com/category/${category.slug || category._id}`;
   const isEmpty = (data?.properties?.length || 0) === 0;
   return [
@@ -65,6 +100,21 @@ export function meta({ data }) {
         ],
       },
     },
+    ...(category.faqs?.length
+      ? [
+          {
+            "script:ld+json": {
+              "@context": "https://schema.org",
+              "@type": "FAQPage",
+              mainEntity: category.faqs.map((faq) => ({
+                "@type": "Question",
+                name: faq.question,
+                acceptedAnswer: { "@type": "Answer", text: stripFormatting(faq.answer) },
+              })),
+            },
+          },
+        ]
+      : []),
     // Empty categories render boilerplate "launching soon" copy -- keep
     // them crawlable (follow, so link equity still flows) but out of the
     // index until real listings exist, so they don't compete with real
@@ -163,11 +213,7 @@ const CategoryPage = () => {
               {category.name}
             </h1>
           )}
-          {category.description && (
-            <p className="text-lg text-gray-600 max-w-3xl">
-              {category.description}
-            </p>
-          )}
+          {category.description && <CategoryDescription text={category.description} />}
           {category.subcategories?.length > 0 && (
             <div className="mt-4">
               <TagList
@@ -237,6 +283,8 @@ const CategoryPage = () => {
             ))}
           </div>
         )}
+
+        <CategoryFaqs name={category.name} faqs={category.faqs} />
       </div>
     </div>
   );
