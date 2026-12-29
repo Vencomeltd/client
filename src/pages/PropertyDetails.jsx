@@ -905,9 +905,6 @@ export default function PropertyDetails() {
     weekdays: [],
   });
   const [guests, setGuests] = useState(1);
-  useEffect(() => {
-    if (property?._id) trackSite("listing_view", { propertyId: property._id });
-  }, [property?._id]);
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingError, setBookingError] = useState(null);
   const [bookingSuccess, setBookingSuccess] = useState(false);
@@ -926,6 +923,10 @@ export default function PropertyDetails() {
   const [enquiryError, setEnquiryError] = useState(null);
   const [showTermsGate, setShowTermsGate] = useState(false);
   const [termsGateChecked, setTermsGateChecked] = useState(false);
+
+  useEffect(() => {
+    if (property?._id) trackSite("listing_view", { propertyId: property._id });
+  }, [property?._id]);
 
   const bookingSidebarRef = useRef(null);
   const calendarRef = useRef(null);
