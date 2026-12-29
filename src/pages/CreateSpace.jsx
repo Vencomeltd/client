@@ -1600,8 +1600,8 @@ export default function CreateSpace() {
 
   // From Preview to the memberships page and back, without losing anything.
   const editMembership = async () => {
-    await saveDraft(true);
-    navigate(`/host/memberships?draft=${draftId}`);
+    if (!(await saveDraft(false))) return; // the notice says it failed
+    navigate(`/host/memberships?draft=${draftIdRef.current}`);
   };
 
   // Autosave — silently persists progress as a draft whenever the host
