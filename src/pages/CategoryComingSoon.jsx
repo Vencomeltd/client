@@ -1,8 +1,18 @@
 import { Link, useParams } from "react-router-dom";
+import { data } from "react-router";
 import { motion } from "framer-motion";
 import { Sparkles, Building2 } from "lucide-react";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
+
+// Old route: it accepts any name, so it must never look like a real page.
+export function loader() {
+  return data(null, { status: 404 });
+}
+
+export function meta() {
+  return [{ title: "Launching soon | VenCome" }, { name: "robots", content: "noindex, follow" }];
+}
 
 export default function CategoryComingSoon() {
   const { categoryName } = useParams();

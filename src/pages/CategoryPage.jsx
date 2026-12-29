@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useParams, useNavigate, useLoaderData, Link } from "react-router-dom";
-import { redirect } from "react-router";
+import { data, redirect } from "react-router";
 import { edgeCached } from "../utils/edgeCache";
+import { fetchForPage, UNAVAILABLE } from "../utils/fetchForPage";
+import NotFound from "./NotFound";
 import { optimizedImageUrl } from "../utils/responsiveImage";
 import { Sparkles, Building2 } from "lucide-react";
 import { apiFetch } from "../utils/api";
@@ -48,16 +50,24 @@ function CategoryDescription({ text }) {
 }
 
 export async function loader({ params }) {
-  const res = await fetch(`${import.meta.env.VITE_API_URL}/categories/${params.id}`);
-  if (!res.ok) return { category: null, properties: [] };
-  const data = await res.json();
-  const category = data.category || null;
+  const { body, unavailable } = await fetchForPage(
+    `${import.meta.env.VITE_API_URL}/categories/${encodeURIComponent(params.id)}`
+  );
+  // The component fetches again in the browser when category is null.
+  if (unavailable) return data({ category: null, properties: [] }, UNAVAILABLE);
+  const category = body?.category || null;
+  if (!category) return data({ category: null, properties: [], notFound: true }, { status: 404 });
   // Canonicalize old ObjectId links to the slug URL once one exists, so
   // search engines index a single URL per category instead of two.
   if (category?.slug && params.id !== category.slug) {
     return redirect(`/category/${category.slug}`, 301);
   }
-  return edgeCached({ category, properties: data.properties || [] });
+  const properties = body.properties || [];
+  // Nothing listed yet: visitors still get the "launching soon" page, but the
+  // status is 404 so search engines don't record an empty page (soft 404). It
+  // turns into a normal 200 page with its first live listing.
+  if (properties.length === 0) return data({ category, properties }, { status: 404 });
+  return edgeCached({ category, properties });
 }
 
 // Pass the loader's headers through so edgeCached() responses carry their
@@ -76,7 +86,7 @@ export function shouldRevalidate({ currentParams, nextParams, defaultShouldReval
 
 export function meta({ data }) {
   const category = data?.category;
-  if (!category) return [{ title: "Category | VenCome" }, { name: "robots", content: "noindex, follow" }];
+  if (!category) return [{ title: data?.notFound ? "Page not found | VenCome" : "Category | VenCome" }, { name: "robots", content: "noindex, follow" }];
   const title = `${category.name} Spaces | VenCome`;
   const description = category.description
     ? shortDescription(category.description)
@@ -165,7 +175,7 @@ const CategoryPage = () => {
     // adding a whole redundant network round-trip before the page felt
     // usable. Only hit the API here as a fallback when the loader didn't
     // provide a category (e.g. it failed).
-    if (loaderData?.category) return;
+    if (loaderData?.category || loaderData?.notFound) return;
     const fetchData = async () => {
       try {
         setLoading(true);
@@ -183,8 +193,19 @@ const CategoryPage = () => {
     fetchData();
   }, [id, loaderData]);
 
+  if (loaderData?.notFound) return <NotFound />;
+
   if (loading) {
     return <VencomeLoader />;
+  }
+
+  if (!category) {
+    return (
+      <div className="container mx-auto px-4 py-24 text-center">
+        <p className="mb-2 text-lg text-gray-800">This page is temporarily unavailable.</p>
+        <p className="text-sm text-gray-500">Please try again in a moment.</p>
+      </div>
+    );
   }
 
   return (

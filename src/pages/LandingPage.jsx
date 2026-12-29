@@ -35,7 +35,11 @@ export async function loader({ request }) {
   }
   if (res?.status === 404) return data({ notFound: true }, { status: 404 });
   if (!res?.ok) return data({ unavailable: true }, { status: 503, headers: { "Retry-After": "120" } });
-  return edgeCached(await res.json());
+  const body = await res.json();
+  // A service with no listings anywhere: same page for visitors, but a 404 so
+  // search engines don't record an empty page (soft 404).
+  if (body.page?.listingCount === 0) return data(body, { status: 404 });
+  return edgeCached(body);
 }
 
 // Pass the loader's headers through so edgeCached() responses carry their

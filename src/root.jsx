@@ -12,6 +12,7 @@ import { CurrencyProvider } from "./context/CurrencyContext.jsx";
 import SupportChatWidget from "./components/SupportChatWidget.jsx";
 import NavigationProgress from "./components/NavigationProgress.jsx";
 import "./index.css";
+import { isPrivatePath } from "./utils/privatePaths";
 import { SITE_CONTENT_DEFAULTS, SEO_PAGE_BY_PATH, STATIC_PAGE_SEO } from "./content/siteContent";
 
 // Same provider tree main.jsx/App.jsx used to set up around
@@ -72,6 +73,9 @@ export async function loader({ request }) {
       // /chairs); the server only returns pages that exist.
       footerCities: links.cities || [],
       footerServicePaths: Object.fromEntries((links.services || []).map((s) => [s.name, s.path])),
+      // Services with no live listings: their pages answer 404, so the footer
+      // names them without a link.
+      footerEmptyServices: (links.services || []).filter((s) => s.listingCount === 0).map((s) => s.name),
       siteContent,
     };
   } catch {
@@ -106,7 +110,7 @@ export function meta({ location, data }) {
   return [
     { title },
     { name: "description", content: description },
-    { name: "robots", content: "index, follow" },
+    { name: "robots", content: isPrivatePath(path) ? "noindex, follow" : "index, follow" },
     // Default canonical for the homepage and static pages that have no meta of
     // their own. Pages with their own meta export set their own canonical.
     { tagName: "link", rel: "canonical", href: `https://www.vencome.com${path}` },
