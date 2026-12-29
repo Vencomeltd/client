@@ -1,21 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-
-const STORAGE_KEY = "vencome_cookie_consent";
+import { getConsent, onOpenCookieSettings, setConsent } from "../utils/cookieConsent";
 
 export default function CookieConsentBanner() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    const existing = localStorage.getItem(STORAGE_KEY);
-    if (!existing) setVisible(true);
+    if (!getConsent()) setVisible(true);
+    return onOpenCookieSettings(() => setVisible(true));
   }, []);
 
   const respond = (choice) => {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ choice, at: new Date().toISOString() })
-    );
+    setConsent(choice);
     setVisible(false);
   };
 

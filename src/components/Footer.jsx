@@ -1,6 +1,7 @@
 import { Link, useRouteLoaderData } from "react-router-dom";
 import { Facebook, Instagram, Linkedin } from "lucide-react";
 import useSiteText from "../hooks/useSiteText";
+import { openCookieSettings } from "../utils/cookieConsent";
 
 export default function Footer() {
   const rootData = useRouteLoaderData("root");
@@ -176,6 +177,7 @@ export default function Footer() {
           <Link to="/privacy">Privacy</Link>
           <Link to="/terms-and-conditions">Terms</Link>
           <Link to="/sitemap">Sitemap</Link>
+          <button type="button" onClick={openCookieSettings}>Cookie settings</button>
         </div>
       </div>
     </footer>
