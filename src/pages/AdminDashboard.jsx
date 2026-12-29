@@ -1,10 +1,11 @@
 import { downloadPrivateFile } from "../utils/privateFile";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import Modal from "../components/Modal";
 import SiteContentSection from "../components/admin/SiteContentSection";
 import DocumentsSection from "../components/admin/DocumentsSection";
 import ChooseFromUploads, { UploadPickerModal } from "../components/admin/UploadPicker";
+import BuildingRooms from "../components/admin/BuildingRooms";
 import DataBackupsSection from "../components/admin/DataBackupsSection";
 import MessagesSection from "../components/admin/MessagesSection";
 import { initSocket } from "../utils/socket";
@@ -16,6 +17,7 @@ import {
   Building2,
   CalendarDays,
   CheckCircle,
+  ChevronDown,
   Clock,
   CreditCard,
   Download,
@@ -1698,7 +1700,9 @@ const DAYS_OF_WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "S
 // purpose-built form is faster and has no such baggage). Covers the fields
 // that matter most for admin corrections and SEO backfill; photo upload,
 // block-dates calendar, lease upload, and calendar sync stay host-only.
-function AdminEditListingModal({ listingId, onClose, onSaved }) {
+// A building also lists its rooms; onEditListing(id) moves this window to one,
+// and back.
+function AdminEditListingModal({ listingId, onClose, onSaved, onEditListing, onOpenDraft }) {
   const empty = {
     title: "", description: "", whatsIncluded: "", subcategory: "",
     address: "", city: "", country: "", neighborhood: "",
@@ -1715,6 +1719,9 @@ function AdminEditListingModal({ listingId, onClose, onSaved }) {
   const [error, setError] = useState("");
   const [photos, setPhotos] = useState([]);
   const [propertyDbId, setPropertyDbId] = useState(null);
+  const [listing, setListing] = useState(null);
+  const [savedForm, setSavedForm] = useState(null); // as loaded, to spot unsaved changes
+  const isRoom = listing?.listingType === "unit";
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [deletingPhoto, setDeletingPhoto] = useState(null);
   const [viewingPhoto, setViewingPhoto] = useState(null);
@@ -1734,8 +1741,10 @@ function AdminEditListingModal({ listingId, onClose, onSaved }) {
       .then((data) => {
         const p = data.property || data;
         setPropertyDbId(p._id);
-        setPhotos(p.images || []);
-        setForm({
+        setListing(p);
+        // A room without photos of its own shows its building's: not the room's to delete.
+        setPhotos(p.imagesInherited ? [] : p.images || []);
+        const loaded = {
           title: p.title || "",
           description: p.description || "",
           whatsIncluded: p.whatsIncluded || "",
@@ -1744,7 +1753,7 @@ function AdminEditListingModal({ listingId, onClose, onSaved }) {
           city: p.location?.city || "",
           country: p.location?.country || "",
           neighborhood: p.location?.neighborhood || "",
-          capacity: (p.features?.capacity || "").toString(),
+          capacity: ((p.listingType === "unit" ? p.unitDetails?.capacity : p.features?.capacity) || "").toString(),
           unitsCount: (p.unitsCount || 1).toString(),
           pricing: {
             hourly: (p.pricing?.hourly || "").toString(),
@@ -1768,7 +1777,9 @@ function AdminEditListingModal({ listingId, onClose, onSaved }) {
           instantBook: p.bookingSettings?.instantBook || false,
           rules: p.features?.houseRules || "",
           listingTerms: p.listingTerms || "",
-        });
+        };
+        setForm(loaded);
+        setSavedForm(loaded);
       })
       .catch((err) => setError(err.message || "Failed to load listing"))
       .finally(() => setLoading(false));
@@ -1842,21 +1853,33 @@ function AdminEditListingModal({ listingId, onClose, onSaved }) {
       },
     }));
 
+  const leaveTo = (go) => {
+    if (JSON.stringify(form) !== JSON.stringify(savedForm) && !window.confirm("You have unsaved changes here. Leave without saving them?")) return;
+    go();
+  };
+  const backToBuilding = isRoom && listing.parentBuilding?._id ? () => onEditListing(listing.parentBuilding._id) : null;
+
   const handleSave = async () => {
     setSaving(true);
     setError("");
     try {
       const token = getAdminToken();
+      // A room's location and category are its building's.
+      const buildingOnly = ["address", "city", "country", "neighborhood", "subcategory", "unitsCount", "capacity"];
+      const body = isRoom
+        ? { ...Object.fromEntries(Object.entries(form).filter(([key]) => !buildingOnly.includes(key))), roomCapacity: form.capacity }
+        : form;
       // listingId may be a slug; the admin PATCH route looks listings up by database id.
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/properties/${propertyDbId || listingId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify(form),
+        body: JSON.stringify(body),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Failed to save listing");
       onSaved?.();
-      onClose();
+      if (backToBuilding) backToBuilding();
+      else onClose();
     } catch (err) {
       // fetch() throws a TypeError (not an HTTP error response) when the
       // request never reached the server at all -- no connection, DNS
@@ -1883,7 +1906,16 @@ function AdminEditListingModal({ listingId, onClose, onSaved }) {
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 py-8">
       <div className="relative mx-4 w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-          <h3 style={{ fontSize: 18, fontWeight: 700, color: "#0A1628" }}>Edit Listing</h3>
+          <div>
+            {backToBuilding && !loading ? (
+              <button type="button" onClick={() => leaveTo(backToBuilding)} className="mb-1 text-[13px] font-semibold text-[#305CDE] hover:underline">
+                ← Back to {listing.parentBuilding.title || "the building"}
+              </button>
+            ) : null}
+            <h3 style={{ fontSize: 18, fontWeight: 700, color: "#0A1628" }}>
+              {loading || !listing ? "Edit Listing" : isRoom ? "Edit room" : listing.listingType === "building" ? "Edit building" : "Edit Listing"}
+            </h3>
+          </div>
           <button onClick={onClose} aria-label="Close" style={{ background: "none", border: "none", cursor: "pointer", fontSize: 22, color: "#6B7280" }}>×</button>
         </div>
 
@@ -1893,6 +1925,19 @@ function AdminEditListingModal({ listingId, onClose, onSaved }) {
           <p style={{ color: "#DC2626", padding: "40px 0", textAlign: "center" }}>{error}</p>
         ) : (
           <>
+            {listing?.listingType === "building" ? (
+              <>
+                <div style={section}>Rooms</div>
+                <div className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 py-2">
+                  <BuildingRooms
+                    building={listing}
+                    onEditRoom={(id) => leaveTo(() => onEditListing(id))}
+                    onOpenDraft={(id) => leaveTo(() => onOpenDraft(id))}
+                  />
+                </div>
+              </>
+            ) : null}
+
             <div style={section}>Basic Details</div>
             <label style={label}>Title</label>
             <input type="text" value={form.title} onChange={set("title")} style={{ ...field, marginBottom: 12 }} />
@@ -1902,6 +1947,9 @@ function AdminEditListingModal({ listingId, onClose, onSaved }) {
             <input type="text" value={form.whatsIncluded} onChange={set("whatsIncluded")} style={field} />
 
             <div style={section}>Photos</div>
+            {listing?.imagesInherited && photos.length === 0 ? (
+              <p className="mb-2 text-[13px] text-[#6B7280]">This room shows its building's photos until you add its own.</p>
+            ) : null}
             <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
               {photos.map((url) => (
                 // Was a 90x90 square with object-fit: cover -- cropped every
@@ -1978,6 +2026,8 @@ function AdminEditListingModal({ listingId, onClose, onSaved }) {
               </div>
             ) : null}
 
+            {isRoom ? null : (
+            <>
             <div style={section}>Location</div>
             <label style={label}>Address</label>
             <input type="text" value={form.address} onChange={set("address")} style={{ ...field, marginBottom: 12 }} />
@@ -2001,6 +2051,8 @@ function AdminEditListingModal({ listingId, onClose, onSaved }) {
                 <input type="text" value={form.subcategory} onChange={set("subcategory")} placeholder="e.g. Nail Studio" style={field} />
               </div>
             </div>
+            </>
+            )}
 
             <div style={section}>Pricing (blank = not offered)</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 8 }}>
@@ -2024,10 +2076,12 @@ function AdminEditListingModal({ listingId, onClose, onSaved }) {
                 <label style={label}>Capacity</label>
                 <input type="number" value={form.capacity} onChange={set("capacity")} onWheel={(e) => e.target.blur()} style={field} />
               </div>
-              <div>
-                <label style={label}>Number of identical units</label>
-                <input type="number" min="1" value={form.unitsCount} onChange={set("unitsCount")} onWheel={(e) => e.target.blur()} style={field} />
-              </div>
+              {isRoom ? null : (
+                <div>
+                  <label style={label}>Number of identical units</label>
+                  <input type="number" min="1" value={form.unitsCount} onChange={set("unitsCount")} onWheel={(e) => e.target.blur()} style={field} />
+                </div>
+              )}
             </div>
 
             <div style={section}>Availability</div>
@@ -3007,9 +3061,42 @@ function ListingsSection({
   listingCounts,
   showTestListings,
   setShowTestListings,
+  onShowHost,
 }) {
   const [selectedListing, setSelectedListing] = useState(null);
   const [editingListingId, setEditingListingId] = useState(null);
+  // Buildings opened in the table to show their rooms. roomsVersion reloads
+  // them after an edit.
+  const [openBuildings, setOpenBuildings] = useState([]);
+  const [roomsVersion, setRoomsVersion] = useState(0);
+  const toggleRooms = (id) => setOpenBuildings((open) => (open.includes(id) ? open.filter((other) => other !== id) : [...open, id]));
+  const roomsToggle = (listing) =>
+    listing.listingType === "building" ? (
+      <button
+        type="button"
+        aria-expanded={openBuildings.includes(listing._id)}
+        onClick={() => toggleRooms(listing._id)}
+        className="mt-1.5 inline-flex items-center gap-1 rounded-lg border border-[#C7D2FE] bg-[#EEF2FF] px-2.5 py-1.5 text-[12px] font-semibold text-[#1E40AF] hover:border-[#305CDE]"
+      >
+        <ChevronDown size={14} className={openBuildings.includes(listing._id) ? "rotate-180" : ""} />
+        {listing.roomCount == null ? "Rooms" : `${listing.roomCount} ${listing.roomCount === 1 ? "room" : "rooms"}`}
+      </button>
+    ) : null;
+  const buildingRooms = (listing) =>
+    listing.listingType === "building" && openBuildings.includes(listing._id) ? (
+      <BuildingRooms building={listing} version={roomsVersion} onEditRoom={setEditingListingId} onOpenDraft={(id) => onOpenDraft(id)} />
+    ) : null;
+  const hostButton = (listing) =>
+    listing.host?.email ? (
+      <button
+        type="button"
+        onClick={() => onShowHost(listing.host.email)}
+        title="Show everything from this host"
+        className="break-all text-left text-[12px] text-[#305CDE] hover:underline"
+      >
+        {listing.host.email}
+      </button>
+    ) : null;
 
   // Deep-linked from the "new listing" admin email -- scroll straight to
   // the specific pending listing instead of leaving the admin to search a
@@ -3395,8 +3482,8 @@ function ListingsSection({
                 </tr>
               ) : (
                 displayListings.map((listing, index) => (
+                <Fragment key={listing._id}>
                 <motion.tr
-                  key={listing._id}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ delay: index * 0.04 }}
@@ -3422,13 +3509,14 @@ function ListingsSection({
                           {listing.location?.city || ""}
                           {listing.subcategory ? ` · ${listing.subcategory}` : ""}
                         </p>
+                        {roomsToggle(listing)}
                       </div>
                     </div>
                   </td>
                   <td className="px-4 py-3.5 text-[13px] text-[#374151]">{listing.location?.city || ""}</td>
                   <td className="px-4 py-3.5 text-[13px] text-[#374151]">
                     <p className="font-medium">{getListingHostName(listing)}</p>
-                    {listing.host?.email && <p className="text-[12px] text-[#6B7280]">{listing.host.email}</p>}
+                    {hostButton(listing)}
                     <p className="text-[11px] text-[#6B7280]">Created by {personLine(listing.createdBy || listing.host)}</p>
                   </td>
                   <td className="px-4 py-3.5">
@@ -3467,6 +3555,12 @@ function ListingsSection({
                     </div>
                   </td>
                 </motion.tr>
+                {openBuildings.includes(listing._id) && listing.listingType === "building" ? (
+                  <tr className="border-b border-[#E5E7EB] bg-[#F9FAFB]">
+                    <td colSpan={7} className="py-2 pl-[92px] pr-4">{buildingRooms(listing)}</td>
+                  </tr>
+                ) : null}
+                </Fragment>
               ))
               )}
             </tbody>
@@ -3507,12 +3601,13 @@ function ListingsSection({
                       )}
                     </p>
                     <p className="mt-1 text-[12px] text-[#6B7280]">{listing.location?.city || ""}</p>
+                    {roomsToggle(listing)}
                   </div>
                   <StatusPill status={getListingStatus(listing)} type="listing" />
                 </div>
+                {buildingRooms(listing) ? <div className="mt-3 rounded-lg bg-[#F9FAFB] px-3 py-1">{buildingRooms(listing)}</div> : null}
                 <p className="mt-3 text-[12px] text-[#374151]">
-                  {getListingHostName(listing)}
-                  {listing.host?.email ? ` · ${listing.host.email}` : ""}
+                  {getListingHostName(listing)} {hostButton(listing)}
                 </p>
                 <p className="mt-1 text-[11px] text-[#6B7280]">Created by {personLine(listing.createdBy || listing.host)}</p>
                 <p className="mt-1 text-[12px] text-[#6B7280]">{formatDate(listing.createdAt)}</p>
@@ -3649,9 +3744,15 @@ function ListingsSection({
 
       <AdminEditListingModal
         listingId={editingListingId}
+        onEditListing={setEditingListingId}
+        onOpenDraft={(id) => {
+          setEditingListingId(null);
+          onOpenDraft(id);
+        }}
         onClose={() => setEditingListingId(null)}
         onSaved={() => {
           onToast("Listing updated");
+          setRoomsVersion((version) => version + 1);
           onRefresh?.();
         }}
       />
@@ -9692,13 +9793,11 @@ export default function AdminDashboard() {
       // (drafts can't be matched by city, category, type or photo checks).
       const narrowed = typeFilter || locationFilter || noPhotosOnly || vatNotSetOnly || categoryFilter;
       if (status === "all" && page === 1 && !narrowed) {
-        const draftsRes = await fetch(`${API}/admin/drafts?page=1&limit=50${showTest ? "" : "&excludeTest=true"}`, { headers });
+        const draftsRes = await fetch(`${API}/admin/drafts?page=1&limit=50${showTest ? "" : "&excludeTest=true"}${debouncedListingQuery ? `&q=${encodeURIComponent(debouncedListingQuery)}` : ""}`, { headers });
         if (request !== listingsRequest.current) return;
         const draftData = draftsRes.ok ? await draftsRes.json() : { drafts: [] };
-        const needle = debouncedListingQuery.toLowerCase();
         setDraftRows(
           (draftData.drafts || [])
-            .filter((d) => !needle || String(d.title || "").toLowerCase().includes(needle))
             .map((d) => ({ _id: `draft-${d._id}`, draftId: d._id, isDraft: true, title: d.title, coverImage: d.coverImage, host: d.host, createdBy: d.createdBy, createdAt: d.createdAt, location: {} }))
         );
       } else {
@@ -10034,6 +10133,11 @@ export default function AdminDashboard() {
         listingsPage={listingsPage}
         listingsTotalPages={listingsTotalPages}
         onListingsPageChange={setListingsPage}
+        onShowHost={(email) => {
+          setListingStatus("all");
+          setListingsPage(1);
+          setSearchQuery(email);
+        }}
         onRefresh={() => fetchListings(listingsPage, { status: listingStatus, showTest: showTestListings })}
         highlightListingId={highlightListingId}
         listingStatus={listingStatus}
