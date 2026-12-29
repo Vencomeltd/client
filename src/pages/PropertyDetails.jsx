@@ -57,6 +57,7 @@ import { BuildingSummary, BuildingUnitsSection } from "../components/BuildingUni
 import MembershipOffer from "../components/MembershipOffer";
 import { fromPrice, isBuilding, unitAvailability as roomAvailability, unitsAvailableText } from "../utils/buildingListing";
 import { halfDaySlots } from "../utils/halfDay";
+import { trackSite } from "../utils/siteEvents";
 import HalfDayPicker from "../components/HalfDayPicker";
 
 const BRAND = {
@@ -925,6 +926,10 @@ export default function PropertyDetails() {
   const [enquiryError, setEnquiryError] = useState(null);
   const [showTermsGate, setShowTermsGate] = useState(false);
   const [termsGateChecked, setTermsGateChecked] = useState(false);
+
+  useEffect(() => {
+    if (property?._id) trackSite("listing_view", { propertyId: property._id });
+  }, [property?._id]);
 
   const bookingSidebarRef = useRef(null);
   const calendarRef = useRef(null);
@@ -1868,6 +1873,7 @@ export default function PropertyDetails() {
   // runs once the customer has ticked the checkbox and confirmed. If the
   // listing has no terms, this step is skipped entirely.
   const handleBookClick = () => {
+    trackSite("book_click", { propertyId: property?._id });
     trackEvent("begin_checkout", {
       currency: "GBP",
       value: bookingMetrics?.subtotal || 0,

@@ -1,3 +1,4 @@
+import { trackSite } from "../utils/siteEvents";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams, useLoaderData } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
@@ -355,6 +356,21 @@ export default function SearchPage() {
   const [savedIds, setSavedIds] = useState([]);
   const [listings, setListings] = useState(loaderData?.listings || []);
   const [loading, setLoading] = useState(!loaderData);
+
+  // Tell the admin panel what was searched for and how many spaces came back,
+  // once the host has stopped changing the filters.
+  useEffect(() => {
+    if (loading || !(selectedCity || selectedCategory || selectedSubcategory)) return undefined;
+    const timer = setTimeout(() => {
+      trackSite("search", {
+        q: selectedCity,
+        category: categories.find((c) => c._id === selectedCategory)?.name || "",
+        subcategory: selectedSubcategory,
+        results: listings.length,
+      });
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [loading, selectedCity, selectedCategory, selectedSubcategory, listings.length, categories]);
 
   useEffect(() => {
     const term = searchParams.get("query") || searchParams.get("city") || searchParams.get("location") || "";
