@@ -12,6 +12,7 @@ import { TranslationProvider } from "./context/TranslationContext.jsx";
 import { CurrencyProvider } from "./context/CurrencyContext.jsx";
 import SupportChatWidget from "./components/SupportChatWidget.jsx";
 import NavigationProgress from "./components/NavigationProgress.jsx";
+import SupportAccessBanner from "./components/SupportAccessBanner.jsx";
 import "./index.css";
 import { SITE_CONTENT_DEFAULTS, SEO_PAGE_BY_PATH, STATIC_PAGE_SEO } from "./content/siteContent";
 
@@ -232,6 +233,7 @@ export default function Root() {
                 <QueryClientProvider client={queryClient}>
                   <ToastContainer position="top-right" autoClose={4000} />
                   <NavigationProgress />
+                  <SupportAccessBanner />
                   <Outlet />
                   <SupportChatWidget />
                 </QueryClientProvider>

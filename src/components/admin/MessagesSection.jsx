@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
+import { getAdminToken } from "../../utils/adminSession";
 
 // Admin -> Messages: every host/guest conversation. Opening one doesn't mark it
 // read or notify anyone; a reply goes to both sides as VenCome (see
 // /admin/conversations).
 
 const API = import.meta.env.VITE_API_URL;
-const authed = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem("vencome_token")}` } });
+const authed = () => ({ headers: { Authorization: `Bearer ${getAdminToken()}` } });
 
 const personName = (person) =>
   person?.displayName || [person?.firstName, person?.lastName].filter(Boolean).join(" ") || person?.email || "Deleted account";

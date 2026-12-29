@@ -1479,7 +1479,8 @@ export default function CreateSpace() {
   // alert() feedback and setSavingDraft spinner that make sense for the
   // manual "Save Draft" button but would be jarring if they fired on every
   // step change.
-  const saveDraft = async (silent = false) => {
+  // Returns whether the draft was saved.
+  const writeDraft = async (silent) => {
     if (!silent) setSavingDraft(true);
     try {
       // Raw File objects can't survive JSON.stringify (they silently become
@@ -1539,17 +1540,15 @@ export default function CreateSpace() {
         },
       };
 
-      if (draftId) {
-        await apiFetch(`/drafts/${draftId}`, {
-          method: "PUT",
-          body: JSON.stringify(payload),
-        });
-      } else {
-        const res = await apiFetch("/drafts", {
-          method: "POST",
-          body: JSON.stringify(payload),
-        });
+      const existingId = draftIdRef.current;
+      const res = await apiFetch(existingId ? `/drafts/${existingId}` : "/drafts", {
+        method: existingId ? "PUT" : "POST",
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error(`Server error ${res.status}`);
+      if (!existingId) {
         const data = await res.json();
+        draftIdRef.current = data.draft._id;
         setDraftId(data.draft._id);
       }
       setDraftSaves((count) => count + 1);
@@ -1561,21 +1560,48 @@ export default function CreateSpace() {
               ? "Draft saved. To add rooms, use “Publish & add rooms” on Preview."
               : form.listingType === "unit"
               ? "Room saved as a draft. Guests can't see it."
-              : "Draft saved. You can continue later from your dashboard.",
+              : "Draft saved. You can continue later from My Listings.",
         });
       }
+      return true;
     } catch (err) {
       console.error("Failed to save draft:", err);
       if (!silent) setDraftNotice({ ok: false, text: "Failed to save the draft. Please try again." });
+      return false;
     } finally {
       if (!silent) setSavingDraft(false);
     }
   };
 
+  // Saves run one after another, each with the newest form: an autosave still on
+  // its way when "Save & exit" is pressed used to be able to create a second copy
+  // of a new draft.
+  const draftIdRef = useRef(null);
+  draftIdRef.current = draftId;
+  const writeDraftRef = useRef(writeDraft);
+  writeDraftRef.current = writeDraft;
+  const saveQueueRef = useRef(Promise.resolve());
+  const saveDraft = (silent = false) => {
+    saveQueueRef.current = saveQueueRef.current.then(() => writeDraftRef.current(silent));
+    return saveQueueRef.current;
+  };
+
+  const exitPath = forHostId
+    ? "/admin?section=listings"
+    : form.listingType === "unit" && form.parentBuilding
+      ? `/edit-space/${form.parentBuilding}`
+      : "/host/listings";
+  const saveAndExit = async () => {
+    const nothingYet = step === flowFor(form.listingType)[0] && !draftId && !selectedCategoryIds.length && form.listingType !== "unit";
+    if (!nothingYet && !(await saveDraft(false))) return; // the notice says it failed
+    clearNavGuard();
+    navigate(exitPath);
+  };
+
   // From Preview to the memberships page and back, without losing anything.
   const editMembership = async () => {
-    await saveDraft(true);
-    navigate(`/host/memberships?draft=${draftId}`);
+    if (!(await saveDraft(false))) return; // the notice says it failed
+    navigate(`/host/memberships?draft=${draftIdRef.current}`);
   };
 
   // Autosave — silently persists progress as a draft whenever the host
@@ -1597,12 +1623,11 @@ export default function CreateSpace() {
     return () => {
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, entryPhase]);
 
   // Exit guard — while actively filling in the wizard, no silent exits.
   // Sidebar/nav links are intercepted in DashboardLayout via navGuard; here
-  // we register what "leave" actually does (save draft, then dashboard),
+  // we register what "leave" actually does (save draft, then My Listings),
   // and separately guard the two exits DashboardLayout can't see: the
   // browser back button and closing/refreshing the tab.
   const saveDraftRef = useRef(saveDraft);
@@ -1635,7 +1660,7 @@ export default function CreateSpace() {
         console.error("Failed to save draft before leaving:", err);
       }
       clearNavGuard();
-      navigate(forHostId ? "/admin?section=listings" : "/dashboard");
+      navigate(forHostId ? "/admin?section=listings" : "/host/listings");
     });
     return () => clearNavGuard();
   }, [entryPhase, publishSuccess, navigate, forHostId]);
@@ -4962,7 +4987,7 @@ export default function CreateSpace() {
                   Back to the building to add more rooms
                 </button>
               ) : null}
-              <button type="button" onClick={() => navigate(forHostId ? "/admin?section=listings" : "/my-listings")} className="underline-offset-2 hover:underline">
+              <button type="button" onClick={() => navigate(forHostId ? "/admin?section=listings" : "/host/listings")} className="underline-offset-2 hover:underline">
                 {forHostId ? "Exit to admin" : "Exit to my listings"}
               </button>
             </div>
@@ -5004,6 +5029,14 @@ export default function CreateSpace() {
               >
                 {savingDraft ? <Loader2 size={14} className="animate-spin" /> : null}
                 {savingDraft ? "Saving..." : "Save Draft"}
+              </button>
+              <button
+                type="button"
+                onClick={saveAndExit}
+                disabled={savingDraft}
+                className="min-h-[40px] whitespace-nowrap rounded-[10px] border-[1.5px] border-[#0A1628] bg-white px-4 py-2 text-[13px] font-semibold text-[#0A1628] transition hover:bg-[#0A1628] hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Save &amp; exit
               </button>
               <p className="hidden text-center text-[13px] text-[#6B7280] sm:block">
                 Step {flow.indexOf(step) + 1} of {flow.length}
@@ -5156,10 +5189,11 @@ export default function CreateSpace() {
                 </button>
                 <button
                   onClick={() => {
+                    const asHost = forHostId ? `&forHost=${forHostId}&hostName=${encodeURIComponent(forHostName)}` : "";
                     window.location.href = isBuilding && publishedId
-                      ? `/create-space?building=${publishedId}`
+                      ? `/create-space?building=${publishedId}${asHost}`
                       : isRoom
-                      ? `/create-space?building=${form.parentBuilding}`
+                      ? `/create-space?building=${form.parentBuilding}${asHost}`
                       : forHostId
                       ? `/create-space?forHost=${forHostId}&hostName=${encodeURIComponent(forHostName)}`
                       : "/create-space";

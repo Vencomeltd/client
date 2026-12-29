@@ -9,6 +9,35 @@ export default function MyListings() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [togglingId, setTogglingId] = useState(null);
+  // Started in the listing form and saved, but never published.
+  const [drafts, setDrafts] = useState([]);
+  const [draftsFailed, setDraftsFailed] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+
+  const deleteDraft = async (draft) => {
+    if (!window.confirm(`Delete the draft "${draft.title}"? This can't be undone.`)) return;
+    setDeletingId(draft._id);
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/drafts/${draft._id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${localStorage.getItem("vencome_token")}` },
+      });
+      if (!response.ok) throw new Error();
+      setDrafts((current) => current.filter((item) => item._id !== draft._id));
+    } catch {
+      alert("Couldn't delete the draft. Please try again.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const draftSummary = (draft) => {
+    const building = listings.find((listing) => listing._id === draft.formData?.parentBuilding);
+    const what =
+      draft.formData?.listingType === "unit" ? `Room${building ? ` in ${building.title}` : ""}` : draft.formData?.listingType === "building" ? "Building" : "";
+    const saved = new Date(draft.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    return [what, `Last saved ${saved}`].filter(Boolean).join(" · ");
+  };
 
   // Unpublishing a listing just flips isActive to false on the same
   // Property document -- same listing ID, same booking/review history,
@@ -60,20 +89,23 @@ export default function MyListings() {
       return { label: "Pending Review", className: "bg-[#D97706] text-white" };
     if (listing.moderationStatus === "rejected")
       return { label: "Not Approved", className: "bg-[#DC2626] text-white" };
-    return { label: "Draft", className: "bg-[#9CA3AF] text-white" };
+    return { label: "Unpublished", className: "bg-[#6B7280] text-white" };
   };
 
   useEffect(() => {
     const fetchMyListings = async () => {
       try {
         const token = localStorage.getItem("vencome_token");
-        const response = await fetch(`${import.meta.env.VITE_API_URL}/properties/me`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
+        const headers = { Authorization: `Bearer ${token}` };
+        const [response, draftsResponse] = await Promise.all([
+          fetch(`${import.meta.env.VITE_API_URL}/properties/me`, { headers }),
+          fetch(`${import.meta.env.VITE_API_URL}/drafts`, { headers }).catch(() => null),
+        ]);
 
         if (!response.ok) throw new Error("Failed to fetch listings");
+
+        if (draftsResponse?.ok) setDrafts((await draftsResponse.json()).drafts || []);
+        else setDraftsFailed(true);
 
         const data = await response.json();
         setListings(data.properties || []);
@@ -94,6 +126,7 @@ export default function MyListings() {
           <h2 className="text-[24px] font-extrabold text-[#0A1628]">My Listings</h2>
           <p className="mt-1 text-[14px] text-[#6B7280]">
             {listings.length} space{listings.length === 1 ? "" : "s"} in your portfolio
+            {drafts.length ? `, ${drafts.length} draft${drafts.length === 1 ? "" : "s"} to finish` : ""}
           </p>
         </div>
 
@@ -107,6 +140,52 @@ export default function MyListings() {
         </button>
       </div>
 
+      {draftsFailed ? (
+        <p role="alert" className="mb-4 text-[13px] text-[#B45309]">We couldn't load your saved drafts. Refresh the page to try again.</p>
+      ) : null}
+
+      {drafts.length > 0 ? (
+        <section aria-labelledby="drafts-heading" className="mb-6 rounded-[20px] border border-[#E5E7EB] bg-white px-6 py-6">
+          <h3 id="drafts-heading" className="text-[16px] font-bold text-[#0A1628]">Drafts</h3>
+          <p className="mt-1 text-[13px] text-[#6B7280]">Guests can't see these yet. Finish and publish one to make it live.</p>
+          <ul className="mt-4 divide-y divide-[#F3F4F6]">
+            {drafts.map((draft) => (
+              <li key={draft._id} className="flex flex-wrap items-center gap-x-4 gap-y-3 py-4 last:pb-0">
+                {draft.coverImage ? (
+                  <img src={draft.coverImage} alt="" className="h-16 w-20 shrink-0 rounded-lg object-cover" />
+                ) : (
+                  <div className="flex h-16 w-20 shrink-0 items-center justify-center rounded-lg bg-[#F8F6F0] text-[#6B7280]">
+                    <Building2 size={22} />
+                  </div>
+                )}
+                <div className="min-w-0 flex-1 basis-[160px]">
+                  <p className="break-words text-[15px] font-bold text-[#0A1628]">{draft.title || "Untitled space"}</p>
+                  <p className="mt-0.5 text-[13px] text-[#6B7280]">{draftSummary(draft)}</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <a
+                    href={`/create-space?draft=${draft._id}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#305CDE] px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-[#254FC7]"
+                  >
+                    <Edit2 size={14} />
+                    Continue
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => deleteDraft(draft)}
+                    disabled={deletingId === draft._id}
+                    className="rounded-lg px-2 py-2 text-[13px] font-medium text-[#DC2626] hover:underline disabled:opacity-60"
+                  >
+                    {deletingId === draft._id ? "Deleting..." : "Delete"}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {listings.length === 0 && drafts.length > 0 && !error ? null : (
       <div className="rounded-[20px] border border-[#E5E7EB] bg-white px-6 py-6">
         {loading ? (
           <div style={{ textAlign: "center", padding: "60px 0", color: "#6B7280" }}>
@@ -231,6 +310,7 @@ export default function MyListings() {
           </div>
         )}
       </div>
+      )}
     </DashboardLayout>
   );
 }
