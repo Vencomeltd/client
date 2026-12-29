@@ -46,6 +46,7 @@ import {
   ShieldOff,
   ShieldQuestion,
   CalendarClock,
+  Repeat,
   Tag,
   Trash2,
   TrendingUp,
@@ -127,6 +128,12 @@ const NAV_ITEMS = [
     section: "leases",
     group: "MANAGEMENT",
     icon: CalendarClock,
+  },
+  {
+    label: "Memberships",
+    section: "memberships",
+    group: "MANAGEMENT",
+    icon: Repeat,
   },
   {
     label: "Communications",
@@ -233,7 +240,7 @@ const ADMIN_ROLES = [
 // unknown/loading role) sees everything; team + settings stay full_admin-only.
 const ROLE_SECTIONS = {
   finance: ["overview", "analytics", "payments", "invoices", "commission"],
-  support: ["overview", "analytics", "users", "listings", "bookings", "disputes", "support", "messages", "claims", "leases", "communications"],
+  support: ["overview", "analytics", "users", "listings", "bookings", "disputes", "support", "messages", "claims", "leases", "memberships", "communications"],
   content: ["overview", "analytics", "markets", "categories", "broadcast", "content", "seo-pages", "site-content"],
 };
 
@@ -8282,6 +8289,164 @@ function LeasesSection({ onToast }) {
   );
 }
 
+// Memberships (server routes/adminMemberships.js): end one, or hold back /
+// release a member's deposit. Both are audit-logged on the membership.
+function MembershipsSection({ onToast }) {
+  const [memberships, setMemberships] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState("active");
+  const [busyId, setBusyId] = useState(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const token = localStorage.getItem("vencome_token");
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/memberships?status=${status}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) setMemberships((await res.json()).memberships || []);
+    } catch (err) {
+      console.error("Failed to fetch memberships:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, [status]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const act = async (membership, action) => {
+    const holding = action === "hold";
+    const note = window.prompt(
+      action === "end" ? "Why is this membership being ended? (saved to the audit log)" : "Why? (saved to the audit log)"
+    );
+    if (!note || note.trim().length < 3) return;
+    const question =
+      action === "end"
+        ? "End this membership now? The member's days are released and no more months are charged. Months already paid are not refunded."
+        : holding
+        ? "Hold this deposit? It will not be returned automatically until you release it."
+        : "Release this deposit? It will be returned to the member once the membership has ended.";
+    if (!window.confirm(question)) return;
+
+    setBusyId(membership.id);
+    try {
+      const token = localStorage.getItem("vencome_token");
+      const path = action === "end" ? "end" : "deposit";
+      const body = { confirm: "true", note: note.trim(), ...(action === "end" ? {} : { hold: holding }) };
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/memberships/${membership.id}/${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Something went wrong");
+      onToast(action === "end" ? "Membership ended" : holding ? "Deposit held" : "Deposit released");
+      await load();
+    } catch (err) {
+      onToast(err.message || "Something went wrong");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const pounds = (pence) => `£${(pence / 100).toFixed(2)}`;
+  const ENDED_WHY = { cancelled: "Cancelled by member", payment_failed: "Payment failed", not_paid: "Never paid", admin: "Ended by VenCome" };
+
+  return (
+    <>
+      <div className="mb-5">
+        <h2 className="text-[20px] font-extrabold text-[#0A1628]">Memberships</h2>
+        <p className="mt-1 text-[13px] text-[#6B7280]">Monthly memberships of hosts' spaces</p>
+      </div>
+
+      <div className="mb-5">
+        <select
+          value={status}
+          onChange={(event) => setStatus(event.target.value)}
+          className="h-10 rounded-lg border border-[#E5E7EB] bg-white px-3 text-[13px] outline-none focus:border-[#0A1628]"
+        >
+          <option value="active">Current memberships</option>
+          <option value="all">All, including ended</option>
+        </select>
+      </div>
+
+      <div className="flex flex-col gap-4">
+        {loading ? (
+          <div className="rounded-2xl border border-[#E5E7EB] bg-white px-4 py-10 text-center text-[14px] text-[#6B7280]">Loading memberships...</div>
+        ) : memberships.length === 0 ? (
+          <div className="rounded-2xl border border-[#E5E7EB] bg-white px-4 py-10 text-center text-[14px] text-[#6B7280]">No memberships in this view</div>
+        ) : (
+          memberships.map((m) => {
+            const failed = m.periods.some((p) => p.status === "failed");
+            const canHold = m.depositPence > 0 && !m.depositRefundedAt;
+            return (
+              <div key={m.id} className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+                <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                  <div className="min-w-0">
+                    <p className="break-words text-[15px] font-bold text-[#0A1628]">{m.property?.title || "Membership"}</p>
+                    <p className="mt-0.5 break-words text-[12px] text-[#6B7280]">
+                      Host {getUserDisplayName(m.host)} · Member {getUserDisplayName(m.guest)} · {pounds(m.pricePence)} a month
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-[#6B7280]">
+                      {m.status === "ended"
+                        ? `Ended${m.endedAt ? ` ${new Date(m.endedAt).toLocaleDateString("en-GB")}` : ""} · ${ENDED_WHY[m.endReason] || ""}`
+                        : m.status === "pending"
+                        ? "Waiting for the first payment"
+                        : `Member since ${new Date(m.startDate).toLocaleDateString("en-GB")}${m.endsAt ? ` · ends ${new Date(m.endsAt).toLocaleDateString("en-GB")}` : ""}`}
+                      {failed && m.status !== "ended" ? " · payment failing" : ""}
+                    </p>
+                    {m.depositPence > 0 && (
+                      <p className="mt-0.5 text-[12px] text-[#6B7280]">
+                        Deposit {pounds(m.depositPence)} ·{" "}
+                        {m.depositRefundedAt ? "returned" : m.depositHeld ? "held by VenCome" : "returned automatically after the membership ends"}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {canHold && (
+                      <button
+                        type="button"
+                        disabled={busyId === m.id}
+                        onClick={() => act(m, m.depositHeld ? "release" : "hold")}
+                        className="h-9 rounded-lg border border-[#E5E7EB] px-4 text-[13px] font-semibold text-[#0A1628] disabled:opacity-50"
+                      >
+                        {m.depositHeld ? "Release deposit" : "Hold deposit"}
+                      </button>
+                    )}
+                    {m.status !== "ended" && (
+                      <button
+                        type="button"
+                        disabled={busyId === m.id}
+                        onClick={() => act(m, "end")}
+                        className="h-9 rounded-lg border border-[#FCA5A5] px-4 text-[13px] font-semibold text-[#DC2626] disabled:opacity-50"
+                      >
+                        End membership
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {m.audit?.length > 0 && (
+                  <div className="mt-3 text-[12px] text-[#6B7280]">
+                    {m.audit.map((entry) => (
+                      <p key={entry._id}>
+                        {new Date(entry.at).toLocaleString("en-GB")} · {getUserDisplayName(entry.by)} · {entry.action.replace("_", " ")}
+                        {entry.note ? ` — ${entry.note}` : ""}
+                      </p>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+    </>
+  );
+}
+
 // Damage claims opened by hosts against a booking's deposit. Approving takes
 // only the approved amount (the rest of a card hold is released); rejecting
 // releases/refunds everything. Every action is audit-logged server-side.
@@ -9865,6 +10030,8 @@ export default function AdminDashboard() {
     sectionContent = <ClaimsSection onToast={showToast} />;
   } else if (activeSection === "leases") {
     sectionContent = <LeasesSection onToast={showToast} />;
+  } else if (activeSection === "memberships") {
+    sectionContent = <MembershipsSection onToast={showToast} />;
   } else if (activeSection === "communications") {
     sectionContent = <CommunicationsSection />;
   } else if (activeSection === "invoices") {

@@ -19,6 +19,7 @@ import {
   MessageSquare,
   Plus,
   Receipt,
+  Repeat,
   Settings,
   Star,
   User,
@@ -88,6 +89,7 @@ const getMainItems = (pendingCount, unreadCount, isHost) => [
         ],
       }
     : { label: "My Bookings", path: "/customer/bookings", icon: CalendarDays, badge: pendingCount > 0 ? pendingCount : null },
+  { label: "My Memberships", path: "/memberships", icon: Repeat },
   { label: "Saved Spaces", path: isHost ? "/dashboard/saved" : "/customer/saved", icon: Heart },
   { label: "Messages", path: isHost ? "/dashboard/messages" : "/customer/messages", icon: MessageSquare, badge: unreadCount > 0 ? unreadCount : null },
   { label: "My Reviews", path: isHost ? "/dashboard/reviews" : "/customer/reviews", icon: Star },
@@ -99,6 +101,7 @@ const HOSTING_ITEMS = [
   { label: "My Listings", path: "/host/listings", icon: Building2 },
   { label: "Calendar", path: "/host/calendar", icon: CalendarDays },
   { label: "Add New Space", path: "/host/create", icon: Plus },
+  { label: "Memberships", path: "/host/memberships", icon: Repeat },
   { label: "Analytics", path: "/host/analytics", icon: BarChart2 },
   { label: "Wallet", path: "/host/wallet", icon: Wallet },
   { label: "Transactions", path: "/host/transactions", icon: Receipt },

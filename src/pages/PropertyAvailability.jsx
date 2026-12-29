@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import DashboardLayout from "../layouts/DashboardLayout";
+import MemberDaysNotice from "../components/MemberDaysNotice";
 
 const REASON_OPTIONS = [
   { value: "personal", label: "Personal use" },
@@ -322,6 +323,7 @@ export default function PropertyAvailability() {
   const [calendarMessage, setCalendarMessage] = useState("");
 
   const [toastMessage, setToastMessage] = useState(null);
+  const [memberDays, setMemberDays] = useState([]);
   const [blockReason, setBlockReason] = useState("personal");
   const [blockAllDay, setBlockAllDay] = useState(true);
   const [blockStartTime, setBlockStartTime] = useState("09:00");
@@ -613,6 +615,7 @@ export default function PropertyAvailability() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Failed to update blocked dates");
       setRawBlockedDates(data.blockedDates || nextRaw);
+      setMemberDays(data.memberDays || []);
       return true;
     } catch (err) {
       showToast(err.message || "Failed to update blocked dates");
@@ -896,6 +899,7 @@ export default function PropertyAvailability() {
 
   return (
     <DashboardLayout title="Availability & Calendar">
+      <MemberDaysNotice days={memberDays} onDismiss={() => setMemberDays([])} />
       <div className="mb-6 flex flex-col gap-4 rounded-[14px] border border-[#E5E7EB] bg-white px-5 py-4 lg:flex-row lg:items-center">
         <img
           src={
