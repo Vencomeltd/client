@@ -14,6 +14,7 @@ const PRIVATE_PREFIXES = [
   "/forgot-password",
   "/impersonate",
   "/login",
+  "/memberships",
   "/my-bookings",
   "/my-listings",
   "/notifications",
@@ -30,6 +31,7 @@ const PRIVATE_PREFIXES = [
   "/host/calendar",
   "/host/create",
   "/host/listings",
+  "/host/memberships",
   "/host/transactions",
   "/host/wallet",
 ];
