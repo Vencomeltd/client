@@ -1,10 +1,40 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://www.vencome.com/sitemap.xml
-
+# Account and admin screens. Nothing here is meant for search.
 Disallow: /admin
+Disallow: /api/
+Disallow: /availability/
+Disallow: /booking/
+Disallow: /bookings/
+Disallow: /chat
+Disallow: /checkout/
+Disallow: /customer/
 Disallow: /dashboard
-Disallow: /customer
-Disallow: /login
-Disallow: /register
+Disallow: /edit-space/
+Disallow: /impersonate
+Disallow: /memberships
+Disallow: /my-bookings
+Disallow: /my-listings
+Disallow: /notifications
+Disallow: /profile
+Disallow: /property-availability
+Disallow: /settings
+Disallow: /support/
+Disallow: /support-access/
+
+# Host tools only. /host/<name> is a public host profile and stays open.
+Disallow: /host/analytics$
+Disallow: /host/availability/
+Disallow: /host/bookings$
+Disallow: /host/calendar$
+Disallow: /host/create$
+Disallow: /host/listings$
+Disallow: /host/memberships$
+Disallow: /host/transactions$
+Disallow: /host/wallet$
+
+# Not blocked on purpose: /search, /login, /signup and /create-space carry a
+# noindex tag, and Google has to be able to open a page to see its noindex.
+
+Sitemap: https://www.vencome.com/sitemap.xml
