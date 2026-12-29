@@ -13,6 +13,7 @@ Disallow: /customer/
 Disallow: /dashboard
 Disallow: /edit-space/
 Disallow: /impersonate
+Disallow: /memberships
 Disallow: /my-bookings
 Disallow: /my-listings
 Disallow: /notifications
@@ -29,6 +30,7 @@ Disallow: /host/bookings$
 Disallow: /host/calendar$
 Disallow: /host/create$
 Disallow: /host/listings$
+Disallow: /host/memberships$
 Disallow: /host/transactions$
 Disallow: /host/wallet$
 
