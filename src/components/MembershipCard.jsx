@@ -7,10 +7,19 @@ const money = (value) => `£${amountText(value)}`;
 
 export default function MembershipCard({ offer, className = "mt-4", children }) {
   const headingId = useId();
-  const days = offer.weekdays.map((day) => day.slice(0, 3)).join(", ");
   return (
     <section aria-labelledby={headingId} className={`${className} rounded-2xl border border-gray-200 bg-white p-5`}>
-      <h2 id={headingId} className="text-base font-bold text-gray-900">Monthly membership</h2>
+      <h2 id={headingId} className="break-words text-base font-bold text-gray-900">{offer.name || "Monthly membership"}</h2>
+      <MembershipDetails offer={offer} />
+      {children}
+    </section>
+  );
+}
+
+export function MembershipDetails({ offer }) {
+  const days = offer.weekdays.map((day) => day.slice(0, 3)).join(", ");
+  return (
+    <>
       <p className="mt-1 text-2xl font-extrabold text-gray-900">
         {money(offer.monthly.total)} <span className="text-sm font-medium text-gray-500">a month</span>
       </p>
@@ -22,7 +31,6 @@ export default function MembershipCard({ offer, className = "mt-4", children }) 
         {offer.deposit > 0 && <li>{money(offer.deposit)} refundable deposit</li>}
         {offer.notes && <li className="whitespace-pre-line break-words text-gray-500">{offer.notes}</li>}
       </ul>
-      {children}
-    </section>
+    </>
   );
 }

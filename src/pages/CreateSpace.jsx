@@ -335,7 +335,7 @@ const getCustomMinutes = (value, unit) => {
 // Added to the "Your listing is live!" message when the draft had a membership.
 const MEMBERSHIP_RESULT = {
   live: "Your membership is live too.",
-  paused: "Its membership is paused, so nobody can join yet. Check it on the Memberships page.",
+  paused: "A membership is paused, so nobody can join it yet. Check it on the Memberships page.",
   failed: "We couldn't add its membership. Please set it up again on the Memberships page.",
 };
 
