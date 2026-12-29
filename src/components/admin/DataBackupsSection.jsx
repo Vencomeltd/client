@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Database, Download, RotateCcw } from "lucide-react";
+import { getAdminToken } from "../../utils/adminSession";
 
 // Admin -> Data and backups (build spec section 9.2): download a full export
 // or CSVs, see the weekly backups (kept in Documents/Backups), check the
 // mirror databases, and restore from an export -- always a dry run first,
 // then a typed confirmation. Server: routes/adminData.js (full admins only).
 const API = () => `${import.meta.env.VITE_API_URL}/admin/data`;
-const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem("vencome_token")}` });
+const authHeaders = () => ({ Authorization: `Bearer ${getAdminToken()}` });
 const CSVS = [
   ["users.csv", "Users"],
   ["listings.csv", "Listings"],

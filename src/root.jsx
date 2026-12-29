@@ -1,3 +1,4 @@
+import { getSessionId } from "./utils/siteEvents";
 import { useEffect } from "react";
 import { Meta, Links, Scripts, Outlet, ScrollRestoration, redirect, useLocation } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -13,6 +14,7 @@ import SupportChatWidget from "./components/SupportChatWidget.jsx";
 import NavigationProgress from "./components/NavigationProgress.jsx";
 import CookieConsentBanner from "./components/CookieConsentBanner.jsx";
 import SiteAnalytics from "./components/SiteAnalytics.jsx";
+import SupportAccessBanner from "./components/SupportAccessBanner.jsx";
 import "./index.css";
 import { isPrivatePath } from "./utils/privatePaths";
 import { SITE_CONTENT_DEFAULTS, SEO_PAGE_BY_PATH, STATIC_PAGE_SEO } from "./content/siteContent";
@@ -202,7 +204,7 @@ function useVisitorTracking() {
     try {
       if (sessionStorage.getItem("vencome_visit_tracked")) return;
       sessionStorage.setItem("vencome_visit_tracked", "1");
-      const sessionId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const sessionId = getSessionId();
       fetch(`${import.meta.env.VITE_API_URL}/track-visit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -233,6 +235,9 @@ export default function Root() {
                 <QueryClientProvider client={queryClient}>
                   <ToastContainer position="top-right" autoClose={4000} />
                   <NavigationProgress />
+                  <div className="contents" data-clarity-mask="true">
+                    <SupportAccessBanner />
+                  </div>
                   <div key={isPrivate ? "private" : "public"} className="contents" data-clarity-mask={isPrivate ? "true" : undefined}>
                     <Outlet />
                   </div>

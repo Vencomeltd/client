@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Download, FileText, Film, Search } from "lucide-react";
+import { getAdminToken } from "../../utils/adminSession";
 
 // Admin -> Documents -> Website uploads: a card for every file uploaded through
 // the website. View only. Server: GET /admin/documents/uploads.
@@ -37,7 +38,7 @@ export default function WebsiteUploads({ onPick, onToast }) {
         const params = new URLSearchParams({ q: query.trim(), page });
         if (!picking) params.set("kind", kind);
         const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/${picking ? "upload-images" : "documents/uploads"}?${params}`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem("vencome_token")}` },
+          headers: { Authorization: `Bearer ${getAdminToken()}` },
         });
         if (!res.ok) throw new Error();
         const body = await res.json();
@@ -58,7 +59,7 @@ export default function WebsiteUploads({ onPick, onToast }) {
     setBusy(file.url);
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/documents/uploads/download?url=${encodeURIComponent(file.url)}`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem("vencome_token")}` },
+        headers: { Authorization: `Bearer ${getAdminToken()}` },
       });
       if (!res.ok) throw new Error();
       const href = URL.createObjectURL(await res.blob());

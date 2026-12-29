@@ -68,6 +68,7 @@ export default [
   // components are unchanged; only the registration format is new.
   layout("routes/layouts/private.jsx", [
     route("customer/saved", "pages/SavedSpaces.jsx"),
+    route("memberships", "pages/MyMemberships.jsx"),
     route("customer/messages", "pages/ChatPage.jsx"),
     route("customer/messages/:id", "pages/ConversationPage.jsx"),
     route("customer/reviews", "pages/MyReviews.jsx"),
@@ -99,6 +100,7 @@ export default [
     route("host/transactions", "pages/Transactions.jsx"),
     route("host/bookings", "pages/HostBookings.jsx", { id: "host-bookings-requirehost" }),
     route("host/calendar", "pages/HostCalendar.jsx"),
+    route("host/memberships", "pages/HostMemberships.jsx"),
     route("host/availability/:listingId", "pages/PropertyAvailability.jsx"),
     route("availability/:id/availability", "pages/PropertyAvailability.jsx", { id: "availability-alt" }),
   ]),

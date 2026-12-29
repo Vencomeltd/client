@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 import { getToken, getUser, updateStoredUser } from "../../utils/auth";
+import { getAdminToken, getAdminUser } from "../../utils/adminSession";
 
 // Listing a space is how a customer becomes a host: opening the form switches
 // their account over. Signed-out visitors sign in first and come back here.
@@ -10,6 +11,8 @@ export default function CreateSpaceLayout() {
 
   useEffect(() => {
     (async () => {
+      // An admin building a listing for a customer (from the admin panel).
+      if (new URLSearchParams(window.location.search).has("forHost") && getAdminToken() && getAdminUser()?.isAdmin) return setState("ready");
       const token = getToken();
       const user = getUser();
       if (!token) return goToLogin();

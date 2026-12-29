@@ -1,47 +1,55 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { ShieldAlert } from "lucide-react";
+import { endViewingAs, getAdminToken, isViewingAs } from "../utils/adminSession";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
-// Persistent "Viewing as [user] — Return to Admin" banner, shown whenever
-// the current tab is mid-impersonation (see Impersonate.jsx, which stashes
-// the admin's own session under vencome_admin_return before switching).
-// Mounted once, globally, in App.jsx.
+const returnToAdmin = async (session) => {
+  try {
+    await fetch(`${API_URL}/admin/users/${session.userId}/support-access/end-session`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${getAdminToken()}` },
+    });
+  } catch (err) {
+    console.error("Failed to end support access session:", err.message);
+  } finally {
+    endViewingAs();
+    window.location.href = "/admin";
+  }
+};
+
+// Persistent "Viewing as [user] -- Return to Admin" banner, shown on the website
+// while it is on a customer's session (see Impersonate.jsx). Mounted once, in
+// root.jsx.
 export default function SupportAccessBanner() {
-  const [session, setSession] = useState(() => {
-    const raw = localStorage.getItem("vencome_admin_return");
-    return raw ? JSON.parse(raw) : null;
-  });
+  const { pathname } = useLocation();
+  const [session, setSession] = useState(null);
 
   useEffect(() => {
-    if (!session) return;
-    const msLeft = new Date(session.expiresAt).getTime() - Date.now();
-    if (msLeft <= 0) {
-      returnToAdmin();
-      return;
-    }
-    const timer = setTimeout(returnToAdmin, msLeft);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session]);
-
-  if (!session) return null;
-
-  async function returnToAdmin() {
+    let saved = null;
     try {
-      await fetch(`${API_URL}/admin/users/${session.userId}/support-access/end-session`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${session.token}` },
-      });
-    } catch (err) {
-      console.error("Failed to end support access session:", err.message);
-    } finally {
-      localStorage.setItem("vencome_token", session.token);
-      localStorage.setItem("vencome_user", session.user);
-      localStorage.removeItem("vencome_admin_return");
-      window.location.href = "/admin";
+      saved = JSON.parse(localStorage.getItem("vencome_admin_return"));
+    } catch {
+      // unreadable: treated as no session
     }
-  }
+    // Someone has signed in normally since: that support session is over, and
+    // must not touch their sign-in.
+    if (saved && !isViewingAs()) {
+      localStorage.removeItem("vencome_admin_return");
+      saved = null;
+    }
+    setSession((current) => (JSON.stringify(current) === JSON.stringify(saved) ? current : saved));
+  }, [pathname]);
+
+  const onAdminPage = pathname.startsWith("/admin");
+  useEffect(() => {
+    if (!session || onAdminPage) return undefined;
+    const timer = setTimeout(() => returnToAdmin(session), Math.max(0, new Date(session.expiresAt).getTime() - Date.now()));
+    return () => clearTimeout(timer);
+  }, [session, onAdminPage]);
+
+  if (!session || onAdminPage) return null;
 
   return (
     <div
@@ -66,7 +74,7 @@ export default function SupportAccessBanner() {
       </span>
       <button
         type="button"
-        onClick={returnToAdmin}
+        onClick={() => returnToAdmin(session)}
         style={{
           background: "#2E58EC",
           color: "white",

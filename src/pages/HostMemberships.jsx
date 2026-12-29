@@ -1,0 +1,322 @@
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Loader2, Repeat } from "lucide-react";
+import DashboardLayout from "../layouts/DashboardLayout";
+import { amountText } from "../utils/money";
+import MembershipCard from "../components/MembershipCard";
+import apiFetch from "../utils/apiClient";
+import { unitPrice } from "../utils/vatPricing";
+
+const money = (value) => `£${amountText(value)}`;
+const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const FIELD = "w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900";
+const LABEL = "mb-1.5 block text-xs font-semibold text-gray-600";
+
+// The form for a listing: its saved plan, or sensible starting values taken
+// from the listing's own opening days and hours.
+const formFrom = (listing) => {
+  const plan = listing.plan;
+  return {
+    monthlyPrice: plan?.monthlyPrice ?? "",
+    vatStatus: plan?.vatStatus ?? "none",
+    daysPerMonth: plan?.daysPerMonth ?? 10,
+    weekdays: plan?.weekdays ?? (listing.openDays.length ? listing.openDays : WEEKDAYS.slice(0, 5)),
+    openTime: plan?.openTime ?? (listing.openTime || "09:00"),
+    closeTime: plan?.closeTime ?? (listing.closeTime || "17:00"),
+    places: plan?.places ?? 1,
+    minimumMonths: plan?.minimumMonths ?? 1,
+    deposit: plan?.deposit || "",
+    notes: plan?.notes ?? "",
+    active: plan?.active ?? true,
+  };
+};
+
+function PlanForm({ listing, onSaved, onCancel }) {
+  const [form, setForm] = useState(() => formFrom(listing));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const set = (key) => (event) => setForm((prev) => ({ ...prev, [key]: event.target.value }));
+  const toggleDay = (day) =>
+    setForm((prev) => ({
+      ...prev,
+      weekdays: prev.weekdays.includes(day) ? prev.weekdays.filter((d) => d !== day) : [...prev.weekdays, day],
+    }));
+
+  const price = Number(form.monthlyPrice) || 0;
+  const { netPence, vatPence, grossPence } = unitPrice({ enteredPence: Math.round(price * 100), status: form.vatStatus });
+  const preview = {
+    ...form,
+    monthly: { net: netPence / 100, vat: vatPence / 100, total: grossPence / 100 },
+    minimumMonths: Number(form.minimumMonths),
+    deposit: Number(form.deposit),
+  };
+
+  const save = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      const res = await apiFetch(`/memberships/${listing.isDraft ? "draft-plans" : "plans"}/${listing.id}`, { method: "PUT", body: JSON.stringify(form) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not save the plan.");
+      onSaved(data.plan);
+    } catch (err) {
+      setError(err.message || "Could not save the plan.");
+      setSaving(false);
+    }
+  };
+
+  const number = (key, label, extra = {}) => (
+    <label className="block">
+      <span className={LABEL}>{label}</span>
+      <input className={FIELD} type="number" inputMode="decimal" value={form[key]} onChange={set(key)} {...extra} />
+    </label>
+  );
+
+  return (
+    <form onSubmit={save} className="mt-4 space-y-4 border-t border-gray-100 pt-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        {number("monthlyPrice", "Price per month (£)", { min: 1, step: "0.01", required: true })}
+        <label className="block">
+          <span className={LABEL}>VAT</span>
+          <select className={FIELD} value={form.vatStatus} onChange={set("vatStatus")}>
+            <option value="none">I don't charge VAT</option>
+            <option value="includes">Price includes VAT (20%)</option>
+            <option value="excludes">Add VAT (20%) on top</option>
+          </select>
+        </label>
+        {number("daysPerMonth", "Days a member gets each month", { min: 1, max: 28, required: true })}
+        {number("places", "Most members at once", { min: 1, required: true })}
+        <label className="block">
+          <span className={LABEL}>From</span>
+          <input className={FIELD} type="time" value={form.openTime} onChange={set("openTime")} required />
+        </label>
+        <label className="block">
+          <span className={LABEL}>Until</span>
+          <input className={FIELD} type="time" value={form.closeTime} onChange={set("closeTime")} required />
+        </label>
+        {number("minimumMonths", "Minimum months", { min: 1, max: 24, required: true })}
+        {number("deposit", "Refundable deposit (£, optional)", { min: 0, step: "0.01" })}
+      </div>
+
+      <fieldset>
+        <legend className={LABEL}>Days members can pick</legend>
+        <div className="flex flex-wrap gap-2">
+          {WEEKDAYS.map((day) => {
+            const on = form.weekdays.includes(day);
+            const closed = listing.openDays.length > 0 && !listing.openDays.includes(day);
+            return (
+              <button
+                key={day}
+                type="button"
+                aria-pressed={on}
+                disabled={closed && !on}
+                onClick={() => toggleDay(day)}
+                className={`rounded-full border px-3.5 py-2 text-sm font-medium disabled:opacity-40 ${
+                  on ? "border-[#2E58EC] bg-[#2E58EC] text-white" : "border-gray-200 bg-white text-gray-700"
+                }`}
+              >
+                {day.slice(0, 3)}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      <label className="block">
+        <span className={LABEL}>Anything members should know (optional)</span>
+        <textarea className={FIELD} rows={3} maxLength={1000} value={form.notes} onChange={set("notes")} />
+      </label>
+
+      {listing.plan && (
+        <label className="flex items-center gap-2 text-sm text-gray-700">
+          <input
+            type="checkbox"
+            checked={form.active}
+            onChange={(event) => setForm((prev) => ({ ...prev, active: event.target.checked }))}
+          />
+          Taking new members
+        </label>
+      )}
+
+      {price > 0 && (
+        <div>
+          <p className="text-sm text-gray-600">
+            A member pays <strong className="text-gray-900">{money(preview.monthly.total)}</strong> a month. Days they don't use are lost.
+          </p>
+          <p className="mt-4 text-xs font-semibold text-gray-600">What members will see on your listing</p>
+          <MembershipCard offer={preview} className="mt-1.5 max-w-sm" />
+        </div>
+      )}
+      {error && <p role="alert" className="text-sm font-medium text-red-600">{error}</p>}
+
+      <div className="flex flex-wrap gap-3">
+        <button type="submit" disabled={saving} className="flex items-center gap-2 rounded-lg bg-[#2E58EC] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60">
+          {saving && <Loader2 size={14} className="animate-spin" />}
+          Save plan
+        </button>
+        <button type="button" onClick={onCancel} className="rounded-lg border border-gray-200 px-5 py-2.5 text-sm font-semibold text-gray-700">
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+const shortDay = (key) =>
+  new Date(`${key}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const fullDate = (value) => new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+function Members({ members }) {
+  if (!members) return null;
+  return (
+    <section className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5">
+      <h2 className="text-base font-bold text-gray-900">Your members</h2>
+      {members.length === 0 ? (
+        <p className="mt-2 text-sm text-gray-500">No one has joined yet.</p>
+      ) : (
+        <ul className="mt-3 flex flex-col divide-y divide-gray-100">
+          {members.map((member) => (
+            <li key={member.id} className="py-3 first:pt-0 last:pb-0">
+              <p className="break-words text-sm font-semibold text-gray-900">
+                {member.name} <span className="font-normal text-gray-500">· {member.listing}</span>
+              </p>
+              <p className="mt-0.5 text-xs text-gray-500">
+                Member since {fullDate(member.since)}
+                {member.paidUntil ? ` · paid until ${fullDate(member.paidUntil)}` : ""}
+                {member.endsAt ? ` · ends ${fullDate(member.endsAt)}` : ""}
+              </p>
+              <p className="mt-1.5 text-xs font-semibold text-gray-600">Days picked ahead</p>
+              {member.days.length === 0 ? (
+                <p className="text-xs text-gray-500">None yet.</p>
+              ) : (
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {member.days.map((day) => (
+                    <span key={day} className="rounded-md bg-[#EEF2FF] px-2 py-1 text-xs font-semibold text-[#305CDE]">
+                      {shortDay(day)}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export default function HostMemberships() {
+  const [listings, setListings] = useState(null);
+  const [members, setMembers] = useState(null);
+  const [error, setError] = useState("");
+  // ?draft=<id>: sent here from that draft's Preview step.
+  const [searchParams] = useSearchParams();
+  const fromDraft = searchParams.get("draft");
+  const [editing, setEditing] = useState(fromDraft);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await apiFetch("/memberships/host/members");
+        const data = await res.json();
+        if (res.ok) setMembers(data.members);
+      } catch {
+        // The plans below still work without this list.
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await apiFetch("/memberships/listings");
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Could not load your memberships.");
+        setListings([...(data.drafts || []).map((draft) => ({ ...draft, isDraft: true })), ...data.listings]);
+      } catch (err) {
+        setError(err.message || "Could not load your memberships.");
+      }
+    })();
+  }, []);
+
+  const saved = (id, plan) => {
+    setListings((prev) => prev.map((l) => (l.id === id ? { ...l, plan, problem: null } : l)));
+    setEditing(null);
+  };
+
+  return (
+    <DashboardLayout title="Memberships">
+      <div className="mx-auto flex max-w-3xl flex-col gap-4">
+        <p className="text-sm text-gray-600">
+          Offer a monthly membership: members pay each month and pick their days. A picked day is closed to hourly and
+          daily bookings.
+        </p>
+
+        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        {!listings && !error && (
+          <div className="flex justify-center py-16">
+            <Loader2 size={32} className="animate-spin" color="#2E58EC" />
+          </div>
+        )}
+        {listings?.length === 0 && (
+          <p className="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500">
+            Add a space first, then you can set a membership plan for it.
+          </p>
+        )}
+
+        {listings?.map((listing) => {
+          const plan = listing.plan;
+          const open = editing === listing.id;
+          return (
+            <section key={listing.id} className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 flex-[1_1_220px]">
+                  <h2 className="break-words text-base font-bold text-gray-900">
+                    {listing.title}
+                    {listing.isDraft && (
+                      <span className="ml-2 inline-block rounded-full bg-gray-200 px-2.5 py-0.5 align-middle text-xs font-bold text-gray-700">Draft</span>
+                    )}
+                  </h2>
+                  {listing.building && <p className="text-xs text-gray-500">{listing.building}</p>}
+                  <p className="mt-1 text-sm text-gray-600">
+                    {plan
+                      ? `${money(plan.monthly.total)} a month · ${plan.daysPerMonth} days · up to ${plan.places} ${plan.places === 1 ? "member" : "members"}${plan.active ? "" : " · paused"}`
+                      : "No plan yet"}
+                  </p>
+                  {listing.isDraft && plan && (
+                    <p className="mt-1 text-xs text-gray-500">
+                      {plan.active && !listing.problem
+                        ? "Nobody can join yet. It goes live when you publish this listing."
+                        : "It will stay paused when you publish this listing."}
+                    </p>
+                  )}
+                  {listing.problem && <p className="mt-1 text-xs font-medium text-red-600">Please fix it: {listing.problem}</p>}
+                  {listing.isDraft && (
+                    <Link to={`/create-space?draft=${listing.id}`} className="mt-1 inline-block text-xs font-semibold text-[#2E58EC] hover:underline">
+                      Continue this draft
+                    </Link>
+                  )}
+                </div>
+                {!open && (
+                  <button
+                    type="button"
+                    onClick={() => setEditing(listing.id)}
+                    className="flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-800"
+                  >
+                    <Repeat size={14} />
+                    {plan ? "Edit plan" : "Set up plan"}
+                  </button>
+                )}
+              </div>
+              {open && <PlanForm listing={listing} onSaved={(p) => saved(listing.id, p)} onCancel={() => setEditing(null)} />}
+            </section>
+          );
+        })}
+
+        <Members members={members} />
+      </div>
+    </DashboardLayout>
+  );
+}
