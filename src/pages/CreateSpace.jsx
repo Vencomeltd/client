@@ -30,6 +30,7 @@ import BlockDatesEditor from "../components/BlockDatesEditor";
 import PriceTaxFields from "../components/PriceTaxFields";
 import { vatPayload, minimumTermPayload } from "../utils/vatForm";
 import { addHalfDay, halfDayProblem } from "../utils/halfDay";
+import ExtraVatFields from "../components/ExtraVatFields";
 import HalfDayFields from "../components/HalfDayFields";
 import { minBookingHoursPayload } from "../utils/minBookingHours";
 import { BUILDING_SKIPPED_FIELDS, ROOM_SKIPPED_FIELDS, roomFeaturesProblem, roomUnitDetails } from "../utils/buildingListing";
@@ -3002,7 +3003,7 @@ export default function CreateSpace() {
                         {(form.extras || []).map((extra, index) => (
                           <div
                             key={index}
-                            style={{ display: "flex", gap: "12px", alignItems: "center" }}
+                            style={{ display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "center" }}
                           >
                             <input
                               type="text"
@@ -3052,6 +3053,14 @@ export default function CreateSpace() {
                                 }}
                               />
                             </div>
+                            <ExtraVatFields
+                              extra={extra}
+                              onChange={(patch) => {
+                                const updated = [...form.extras];
+                                updated[index] = { ...updated[index], ...patch };
+                                updateField("extras", updated);
+                              }}
+                            />
                             <button
                               type="button"
                               aria-label="Remove add-on"
