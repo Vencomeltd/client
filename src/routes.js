@@ -8,6 +8,10 @@ export default [
   route("property/:buildingSlug/:roomSlug", "pages/PropertyDetails.jsx", { id: "property-room" }),
   route("blog", "pages/BlogList.jsx"),
   route("blogs", "routes/redirect-to-blog.jsx"),
+  route(
+    "blog/how-the-right-workspace-can-help-independent-professionals-grow-their-client-base-1788380933462",
+    "routes/redirect-duplicate-post.jsx"
+  ),
   route("blog/:slug", "pages/BlogDetails.jsx"),
   route("search", "pages/SearchPage.jsx"),
 
@@ -41,7 +45,7 @@ export default [
   route("press", "pages/Press.jsx"),
   route("partners", "pages/Partners.jsx"),
   route("help-center", "pages/HelpCenter.jsx"),
-  route("help", "pages/HelpCenter.jsx", { id: "help-center-alias" }),
+  route("help", "routes/redirect-to-help-center.jsx"),
   route("safety", "pages/SafetyInformation.jsx"),
   route("cancellation-options", "pages/CancellationOptions.jsx"),
   route("contact", "pages/ContactUs.jsx"),

@@ -977,7 +977,7 @@ export default function Navbar({ activeTab: activeTabProp, onTabChange }) {
                 {!isLoggedIn && (
                   <>
                     {[
-                      { icon: HelpCircle, label: "Help Center", to: "/help" },
+                      { icon: HelpCircle, label: "Help Center", to: "/help-center" },
                       { icon: Building2, label: "Become a Host", to: "/create-space", sub: "It's easy to start earning" },
                     ].map(item => {
                       const Icon = item.icon;
@@ -1215,7 +1215,7 @@ export default function Navbar({ activeTab: activeTabProp, onTabChange }) {
                 ) : (
                   <>
                     {[
-                      { icon: HelpCircle, label: "Help Center", to: "/help" },
+                      { icon: HelpCircle, label: "Help Center", to: "/help-center" },
                       { icon: Building2, label: "Become a Host", to: "/host/create", sub: "It's easy to start earning" },
                       { icon: Users, label: "Refer a Host", to: "/refer" },
                       { icon: UserPlus, label: "Find a co-host", to: "/co-host" },
