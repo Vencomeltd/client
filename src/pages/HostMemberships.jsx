@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Loader2, Repeat } from "lucide-react";
 import DashboardLayout from "../layouts/DashboardLayout";
@@ -8,15 +8,18 @@ import apiFetch from "../utils/apiClient";
 import { unitPrice } from "../utils/vatPricing";
 
 const money = (value) => `£${amountText(value)}`;
+const MOST_PLANS = 6; // the server's limit too
+const NEW = "new"; // stands for the plan being added, which has no id yet
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const FIELD = "w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900";
+const SECONDARY = "rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-800 disabled:opacity-50";
 const LABEL = "mb-1.5 block text-xs font-semibold text-gray-600";
 
-// The form for a listing: its saved plan, or sensible starting values taken
-// from the listing's own opening days and hours.
-const formFrom = (listing) => {
-  const plan = listing.plan;
+// The form for a saved plan, or sensible starting values taken from the
+// listing's own opening days and hours.
+const formFrom = (listing, plan) => {
   return {
+    name: plan?.name ?? "",
     monthlyPrice: plan?.monthlyPrice ?? "",
     vatStatus: plan?.vatStatus ?? "none",
     daysPerMonth: plan?.daysPerMonth ?? 10,
@@ -31,8 +34,11 @@ const formFrom = (listing) => {
   };
 };
 
-function PlanForm({ listing, onSaved, onCancel }) {
-  const [form, setForm] = useState(() => formFrom(listing));
+const planPath = (listing, plan) =>
+  `/memberships/${listing.isDraft ? "draft-plans" : "plans"}/${listing.id}${plan ? `/${plan.id}` : ""}`;
+
+function PlanForm({ listing, plan, onSaved, onCancel }) {
+  const [form, setForm] = useState(() => formFrom(listing, plan));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -57,10 +63,10 @@ function PlanForm({ listing, onSaved, onCancel }) {
     setSaving(true);
     setError("");
     try {
-      const res = await apiFetch(`/memberships/${listing.isDraft ? "draft-plans" : "plans"}/${listing.id}`, { method: "PUT", body: JSON.stringify(form) });
+      const res = await apiFetch(planPath(listing, plan), { method: plan ? "PUT" : "POST", body: JSON.stringify(form) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not save the plan.");
-      onSaved(data.plan);
+      await onSaved();
     } catch (err) {
       setError(err.message || "Could not save the plan.");
       setSaving(false);
@@ -76,6 +82,10 @@ function PlanForm({ listing, onSaved, onCancel }) {
 
   return (
     <form onSubmit={save} className="mt-4 space-y-4 border-t border-gray-100 pt-4">
+      <label className="block">
+        <span className={LABEL}>Name (optional)</span>
+        <input className={FIELD} type="text" maxLength={60} placeholder="Part-time" value={form.name} onChange={set("name")} />
+      </label>
       <div className="grid gap-4 sm:grid-cols-2">
         {number("monthlyPrice", "Price per month (£)", { min: 1, step: "0.01", required: true })}
         <label className="block">
@@ -129,7 +139,7 @@ function PlanForm({ listing, onSaved, onCancel }) {
         <textarea className={FIELD} rows={3} maxLength={1000} value={form.notes} onChange={set("notes")} />
       </label>
 
-      {listing.plan && (
+      {plan && (
         <label className="flex items-center gap-2 text-sm text-gray-700">
           <input
             type="checkbox"
@@ -180,7 +190,7 @@ function Members({ members }) {
           {members.map((member) => (
             <li key={member.id} className="py-3 first:pt-0 last:pb-0">
               <p className="break-words text-sm font-semibold text-gray-900">
-                {member.name} <span className="font-normal text-gray-500">· {member.listing}</span>
+                {member.name} <span className="font-normal text-gray-500">· {member.listing}{member.planName ? ` · ${member.planName}` : ""}</span>
               </p>
               <p className="mt-0.5 text-xs text-gray-500">
                 Member since {fullDate(member.since)}
@@ -207,6 +217,122 @@ function Members({ members }) {
   );
 }
 
+// One saved plan: what it is, with Edit and Delete.
+function PlanRow({ listing, plan, onEdit, onChanged }) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const name = plan.name || "Monthly membership";
+
+  const remove = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await apiFetch(planPath(listing, plan), { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not delete it.");
+      await onChanged();
+    } catch (err) {
+      setError(err.message || "Could not delete it.");
+      setConfirming(false);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="min-w-0 flex-[1_1_220px]">
+        <h3 className="break-words text-sm font-semibold text-gray-900">{name}</h3>
+        <p className="mt-0.5 text-sm text-gray-600">
+          {`${money(plan.monthly.total)} a month · ${plan.daysPerMonth} days · up to ${plan.places} ${plan.places === 1 ? "member" : "members"}${plan.active ? "" : " · paused"}`}
+        </p>
+        {listing.isDraft && (
+          <p className="mt-1 text-xs text-gray-500">
+            {plan.active && !plan.problem
+              ? "Nobody can join yet. It goes live when you publish this listing."
+              : "It will stay paused when you publish this listing."}
+          </p>
+        )}
+        {plan.problem && <p className="mt-1 text-xs font-medium text-red-600">Please fix it: {plan.problem}</p>}
+        {error && <p role="alert" className="mt-1 text-xs font-medium text-red-600">{error}</p>}
+      </div>
+      {confirming ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-gray-700">Delete it?</span>
+          <button type="button" disabled={busy} onClick={remove} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+            Yes, delete
+          </button>
+          <button type="button" disabled={busy} onClick={() => setConfirming(false)} className={SECONDARY}>Keep it</button>
+        </div>
+      ) : (
+        <div className="flex gap-2">
+          <button type="button" onClick={onEdit} aria-label={`Edit ${name}`} className={SECONDARY}>Edit</button>
+          <button type="button" onClick={() => setConfirming(true)} aria-label={`Delete ${name}`} className={SECONDARY}>Delete</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// A listing or draft with its plans. `editing` is the id of the plan whose form
+// is open, NEW for one being added, or null.
+function ListingPlans({ listing, editing, onEdit, onClose, onChanged }) {
+  const { plans } = listing;
+  const form = (plan) => (
+    <PlanForm
+      listing={listing}
+      plan={plan}
+      onSaved={async () => {
+        await onChanged();
+        onClose();
+      }}
+      onCancel={onClose}
+    />
+  );
+  return (
+    <section className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5">
+      <h2 className="break-words text-base font-bold text-gray-900">
+        {listing.title}
+        {listing.isDraft && (
+          <span className="ml-2 inline-block rounded-full bg-gray-200 px-2.5 py-0.5 align-middle text-xs font-bold text-gray-700">Draft</span>
+        )}
+      </h2>
+      {listing.building && <p className="text-xs text-gray-500">{listing.building}</p>}
+      {plans.length === 0 && <p className="mt-1 text-sm text-gray-600">No membership yet</p>}
+      {plans.length > 1 && (
+        <p className="mt-1 text-xs text-gray-500">
+          These share the space's days, so each person who joins one can leave fewer places on the others.
+        </p>
+      )}
+      {listing.isDraft && (
+        <Link to={`/create-space?draft=${listing.id}`} className="mt-1 inline-block text-xs font-semibold text-[#2E58EC] hover:underline">
+          Continue this draft
+        </Link>
+      )}
+
+      {plans.length > 0 && (
+        <ul className="mt-3 divide-y divide-gray-100 border-t border-gray-100">
+          {plans.map((plan) => (
+            <li key={plan.id} className="py-3">
+              <PlanRow listing={listing} plan={plan} onEdit={() => onEdit(plan.id)} onChanged={onChanged} />
+              {editing === plan.id && form(plan)}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {editing === NEW
+        ? form(null)
+        : plans.length < MOST_PLANS && (
+            <button type="button" onClick={() => onEdit(NEW)} className={`mt-3 flex items-center gap-2 ${SECONDARY}`}>
+              <Repeat size={14} />
+              {plans.length ? "Add another membership" : "Set up a membership"}
+            </button>
+          )}
+    </section>
+  );
+}
+
 export default function HostMemberships() {
   const [listings, setListings] = useState(null);
   const [members, setMembers] = useState(null);
@@ -214,7 +340,7 @@ export default function HostMemberships() {
   // ?draft=<id>: sent here from that draft's Preview step.
   const [searchParams] = useSearchParams();
   const fromDraft = searchParams.get("draft");
-  const [editing, setEditing] = useState(fromDraft);
+  const [editing, setEditing] = useState(null); // { listing, plan }
 
   useEffect(() => {
     (async () => {
@@ -228,30 +354,33 @@ export default function HostMemberships() {
     })();
   }, []);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const res = await apiFetch("/memberships/listings");
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Could not load your memberships.");
-        setListings([...(data.drafts || []).map((draft) => ({ ...draft, isDraft: true })), ...data.listings]);
-      } catch (err) {
-        setError(err.message || "Could not load your memberships.");
-      }
-    })();
+  const load = useCallback(async () => {
+    setError("");
+    try {
+      const res = await apiFetch("/memberships/listings");
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not load your memberships.");
+      setListings([...data.drafts.map((draft) => ({ ...draft, isDraft: true })), ...data.listings]);
+      return data;
+    } catch (err) {
+      setError(err.message || "Could not load your memberships.");
+      return null;
+    }
   }, []);
 
-  const saved = (id, plan) => {
-    setListings((prev) => prev.map((l) => (l.id === id ? { ...l, plan, problem: null } : l)));
-    setEditing(null);
-  };
+  useEffect(() => {
+    load().then((data) => {
+      const draft = data?.drafts.find((d) => d.id === fromDraft);
+      if (draft) setEditing({ listing: draft.id, plan: draft.plans[0]?.id || NEW });
+    });
+  }, [load, fromDraft]);
 
   return (
     <DashboardLayout title="Memberships">
       <div className="mx-auto flex max-w-3xl flex-col gap-4">
         <p className="text-sm text-gray-600">
-          Offer a monthly membership: members pay each month and pick their days. A picked day is closed to hourly and
-          daily bookings.
+          Offer monthly memberships beside your other prices: members pay each month and pick their days. A picked day is
+          closed to hourly and daily bookings.
         </p>
 
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
@@ -262,58 +391,20 @@ export default function HostMemberships() {
         )}
         {listings?.length === 0 && (
           <p className="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500">
-            Add a space first, then you can set a membership plan for it.
+            Add a space first, then you can set up a membership for it.
           </p>
         )}
 
-        {listings?.map((listing) => {
-          const plan = listing.plan;
-          const open = editing === listing.id;
-          return (
-            <section key={listing.id} className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0 flex-[1_1_220px]">
-                  <h2 className="break-words text-base font-bold text-gray-900">
-                    {listing.title}
-                    {listing.isDraft && (
-                      <span className="ml-2 inline-block rounded-full bg-gray-200 px-2.5 py-0.5 align-middle text-xs font-bold text-gray-700">Draft</span>
-                    )}
-                  </h2>
-                  {listing.building && <p className="text-xs text-gray-500">{listing.building}</p>}
-                  <p className="mt-1 text-sm text-gray-600">
-                    {plan
-                      ? `${money(plan.monthly.total)} a month · ${plan.daysPerMonth} days · up to ${plan.places} ${plan.places === 1 ? "member" : "members"}${plan.active ? "" : " · paused"}`
-                      : "No plan yet"}
-                  </p>
-                  {listing.isDraft && plan && (
-                    <p className="mt-1 text-xs text-gray-500">
-                      {plan.active && !listing.problem
-                        ? "Nobody can join yet. It goes live when you publish this listing."
-                        : "It will stay paused when you publish this listing."}
-                    </p>
-                  )}
-                  {listing.problem && <p className="mt-1 text-xs font-medium text-red-600">Please fix it: {listing.problem}</p>}
-                  {listing.isDraft && (
-                    <Link to={`/create-space?draft=${listing.id}`} className="mt-1 inline-block text-xs font-semibold text-[#2E58EC] hover:underline">
-                      Continue this draft
-                    </Link>
-                  )}
-                </div>
-                {!open && (
-                  <button
-                    type="button"
-                    onClick={() => setEditing(listing.id)}
-                    className="flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-800"
-                  >
-                    <Repeat size={14} />
-                    {plan ? "Edit plan" : "Set up plan"}
-                  </button>
-                )}
-              </div>
-              {open && <PlanForm listing={listing} onSaved={(p) => saved(listing.id, p)} onCancel={() => setEditing(null)} />}
-            </section>
-          );
-        })}
+        {listings?.map((listing) => (
+          <ListingPlans
+            key={listing.id}
+            listing={listing}
+            editing={editing?.listing === listing.id ? editing.plan : null}
+            onEdit={(plan) => setEditing({ listing: listing.id, plan })}
+            onClose={() => setEditing(null)}
+            onChanged={load}
+          />
+        ))}
 
         <Members members={members} />
       </div>

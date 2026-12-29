@@ -177,7 +177,7 @@ export default function MyMemberships() {
         {memberships?.map((m) => (
           <section key={m.id} className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5">
             <h2 className="break-words text-base font-bold text-gray-900">{m.spaceName}</h2>
-            <p className="mt-1 text-sm text-gray-600">{money(m.monthly)} a month · {m.daysPerMonth} days a month</p>
+            <p className="mt-1 text-sm text-gray-600">{money(m.monthly)} a month · {m.daysPerMonth} days a month{m.planName ? ` · ${m.planName}` : ""}</p>
             <p className={`mt-1 text-sm ${m.paymentFailed ? "font-semibold text-red-600" : "text-gray-500"}`}>{statusLine(m)}</p>
 
             {m.status === "active" && (
