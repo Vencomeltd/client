@@ -25,9 +25,18 @@ export function headers({ loaderHeaders }) {
 }
 
 export function meta() {
+  const title = "Blog | VenCome";
+  const description = "Insights, guides, and news from the world of commercial space rental.";
+  const url = "https://www.vencome.com/blog";
   return [
-    { title: "Blog | VenCome" },
-    { name: "description", content: "Insights, guides, and news from the world of commercial space rental." },
+    { title },
+    { name: "description", content: description },
+    { name: "robots", content: "index, follow" },
+    { tagName: "link", rel: "canonical", href: url },
+    { property: "og:type", content: "website" },
+    { property: "og:title", content: title },
+    { property: "og:description", content: description },
+    { property: "og:url", content: url },
   ];
 }
 
