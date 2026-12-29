@@ -59,6 +59,9 @@ import { fromPrice, isBuilding, unitAvailability as roomAvailability, unitsAvail
 import { halfDaySlots } from "../utils/halfDay";
 import { trackSite } from "../utils/siteEvents";
 import HalfDayPicker from "../components/HalfDayPicker";
+import ListingAtAGlance from "../components/ListingAtAGlance";
+import { loadRelated } from "../utils/relatedListings";
+import { listingSummary } from "../utils/listingSummary";
 
 const BRAND = {
   navy: "#0A1628",
@@ -766,7 +769,7 @@ export async function loader({ params, request }) {
     if (!params.roomSlug || requested !== property.path) {
       return redirect(`${property.path}${search}`, 301);
     }
-    return edgeCached({ property });
+    return edgeCached({ property, related: await loadRelated(property, import.meta.env.VITE_API_URL) });
   }
   // Canonicalize old ObjectId links to the slug URL once one exists, so
   // search engines index a single URL per listing instead of two. Keep the
@@ -776,7 +779,7 @@ export async function loader({ params, request }) {
     const search = new URL(request.url).search;
     return redirect(`/property/${property.slug}${search}`, 301);
   }
-  return edgeCached({ property });
+  return edgeCached({ property, related: await loadRelated(property, import.meta.env.VITE_API_URL) });
 }
 
 // Pass the loader's headers through so edgeCached() responses carry their
@@ -917,7 +920,8 @@ export default function PropertyDetails() {
   const [selectedEndDate, setSelectedEndDate] = useState(null);
   const [expandedReviews, setExpandedReviews] = useState({});
   const [showAllReviews, setShowAllReviews] = useState(false);
-  const [similarSpaces, setSimilarSpaces] = useState([]);
+  const related = loaderData?.related;
+  const [similarSpaces, setSimilarSpaces] = useState(related?.similar || []);
   const [showEnquiryModal, setShowEnquiryModal] = useState(false);
   const [bookedDates, setBookedDates] = useState([]);
   const [unitAvailability, setUnitAvailability] = useState(null);
@@ -1264,12 +1268,14 @@ export default function PropertyDetails() {
   useEffect(() => {
     const fetchSimilarSpaces = async () => {
       if (!property) return;
+      // The server already picked listings in the same city; the latest
+      // listings are only a fallback.
+      if (related?.similar?.length) {
+        setSimilarSpaces(related.similar);
+        return;
+      }
       try {
-        const categoryId = property.category?._id || property.category;
-        const url = categoryId
-          ? `${import.meta.env.VITE_API_URL}/properties?limit=6`
-          : `${import.meta.env.VITE_API_URL}/properties?limit=6`;
-        const response = await fetch(url);
+        const response = await fetch(`${import.meta.env.VITE_API_URL}/properties?limit=6`);
         const data = await response.json();
         const all = data.properties || [];
         const filtered = all.filter((space) => space._id !== property._id).slice(0, 3);
@@ -1280,7 +1286,7 @@ export default function PropertyDetails() {
     };
 
     fetchSimilarSpaces();
-  }, [property]);
+  }, [property, related]);
 
   useEffect(() => {
     const checkSaved = async () => {
@@ -2063,6 +2069,10 @@ export default function PropertyDetails() {
                   expanded={expandedDescription}
                   onToggle={() => setExpandedDescription((current) => !current)}
                 />
+              </motion.section>
+
+              <motion.section {...sectionProps(0.11)}>
+                <ListingAtAGlance summary={listingSummary(property)} links={related?.links} rooms={related?.rooms} />
               </motion.section>
 
               {property?.video && (
@@ -4954,13 +4964,11 @@ function SimilarSpaces({ spaces }) {
               const unitText = hasPrice ? (isBuilding(space) ? buildingFrom.unit : unit) : "";
 
               return (
-                <div
+                <Link
                   key={space._id}
-                  onClick={() => {
-                    window.location.href = `/property/${space.slug || space._id}`;
-                  }}
+                  to={`/property/${space.slug || space._id}`}
                   style={{
-                    cursor: "pointer",
+                    display: "block",
                     borderRadius: "16px",
                     overflow: "hidden",
                     border: "1px solid #E5E7EB",
@@ -5033,7 +5041,7 @@ function SimilarSpaces({ spaces }) {
                       </span>
                     </p>
                   </div>
-                </div>
+                </Link>
               );
             })
           : null}
