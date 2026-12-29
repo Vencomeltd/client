@@ -35,6 +35,7 @@ import HalfDayFields from "../components/HalfDayFields";
 import { minBookingHoursPayload } from "../utils/minBookingHours";
 import DraftMembership from "../components/DraftMembership";
 import { BUILDING_SKIPPED_FIELDS, ROOM_SKIPPED_FIELDS, roomFeaturesProblem, roomUnitDetails } from "../utils/buildingListing";
+import { stripFormatting } from "../utils/formatText";
 
 // Load Google Maps script
 const loadGoogleMapsScript = () => {
@@ -1930,7 +1931,9 @@ export default function CreateSpace() {
                             >
                               {cat.name}
                             </p>
+                            {/* Descriptions are written for the category page and run long. */}
                             <p
+                              className="line-clamp-2"
                               style={{
                                 fontSize: 13,
                                 color: "#6B7280",
@@ -1938,7 +1941,7 @@ export default function CreateSpace() {
                                 lineHeight: 1.5,
                               }}
                             >
-                              {cat.description}
+                              {stripFormatting(cat.description || "")}
                             </p>
                             {selected &&
                             cat.subcategories &&
