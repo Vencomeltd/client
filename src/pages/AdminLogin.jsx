@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Loader2, Lock, ShieldCheck } from "lucide-react";
+import { saveAdminSession } from "../utils/adminSession";
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -23,14 +24,7 @@ export default function AdminLogin() {
   }, []);
 
   const finishLogin = (data) => {
-    // An admin sign-in has no refresh token. One left over from an earlier
-    // normal sign-in would swap that person's session in later.
-    localStorage.removeItem("vencome_refresh");
-    localStorage.removeItem("refreshToken");
-    localStorage.setItem("vencome_token", data.token);
-    localStorage.setItem("vencome_user", JSON.stringify(data.user));
-    localStorage.setItem("token", data.token);
-    localStorage.setItem("user", JSON.stringify(data.user));
+    saveAdminSession(data.token, data.user);
     navigate(typeof from === "string" && /^\/admin(\?|$)/.test(from) ? from : "/admin");
   };
 

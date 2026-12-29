@@ -61,6 +61,7 @@ import {
 import { hostPublicName } from "../utils/hostName";
 import { downloadCsv } from "../utils/csv";
 import { amountText } from "../utils/money";
+import { clearAdminSession, getAdminToken, renewAdminSession } from "../utils/adminSession";
 
 const PAYMENTS_RANGE_DAYS = {
   "Last 7 days": 7,
@@ -782,13 +783,7 @@ function AdminLayout({ children, activeSection, onSectionChange, searchQuery, se
             <button
               type="button"
               onClick={() => {
-                localStorage.removeItem("vencome_token");
-                localStorage.removeItem("vencome_refresh");
-                localStorage.removeItem("vencome_user");
-                localStorage.removeItem("vencome_login_time");
-                localStorage.removeItem("token");
-                localStorage.removeItem("refreshToken");
-                localStorage.removeItem("user");
+                clearAdminSession();
                 window.location.href = "/admin/login";
               }}
               className="mt-1 flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[13px] text-white/50 transition hover:bg-white/8 hover:text-white"
@@ -1020,7 +1015,7 @@ function UserMenu({ user, onClose, onVerify, onSuspend, onResetPassword, onDelet
     let cancelled = false;
     (async () => {
       try {
-        const token = localStorage.getItem("vencome_token");
+        const token = getAdminToken();
         const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/users/${user._id}/support-access/status`, {
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -1465,7 +1460,7 @@ function UserDetailPanel({ user, onClose }) {
     setError("");
     (async () => {
       try {
-        const token = localStorage.getItem("vencome_token");
+        const token = getAdminToken();
         const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/users/${user._id}/detail`, {
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -1728,7 +1723,7 @@ function AdminEditListingModal({ listingId, onClose, onSaved }) {
     if (!listingId) return;
     setLoading(true);
     setError("");
-    const token = localStorage.getItem("vencome_token");
+    const token = getAdminToken();
     fetch(`${import.meta.env.VITE_API_URL}/properties/${listingId}`, {
       headers: { Authorization: `Bearer ${token}` },
     })
@@ -1793,7 +1788,7 @@ function AdminEditListingModal({ listingId, onClose, onSaved }) {
     setUploadingPhoto(true);
     setError("");
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const body = new FormData();
       body.append("images", file);
       const res = await fetch(`${import.meta.env.VITE_API_URL}/properties/${propertyDbId}`, {
@@ -1816,7 +1811,7 @@ function AdminEditListingModal({ listingId, onClose, onSaved }) {
     setDeletingPhoto(url);
     setError("");
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/properties/${propertyDbId}/images`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -1851,7 +1846,7 @@ function AdminEditListingModal({ listingId, onClose, onSaved }) {
     setSaving(true);
     setError("");
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       // listingId may be a slug; the admin PATCH route looks listings up by database id.
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/properties/${propertyDbId || listingId}`, {
         method: "PATCH",
@@ -2555,7 +2550,7 @@ function AdminDraftsPanel({ showTest, onToast, onChanged, autoOpenId, onAutoOpen
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/drafts?page=${page}&limit=50${showTest ? "" : "&excludeTest=true"}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -2584,7 +2579,7 @@ function AdminDraftsPanel({ showTest, onToast, onChanged, autoOpenId, onAutoOpen
   }, [load]);
 
   const open = async (draft) => {
-    const token = localStorage.getItem("vencome_token");
+    const token = getAdminToken();
     const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/drafts/${draft._id}`, { headers: { Authorization: `Bearer ${token}` } });
     if (res.ok) setOpenDraft((await res.json()).draft);
     else onToast("Couldn't open this draft");
@@ -2592,7 +2587,7 @@ function AdminDraftsPanel({ showTest, onToast, onChanged, autoOpenId, onAutoOpen
 
   const remove = async (draft) => {
     if (!window.confirm(`Delete the draft "${draft.title}" by ${personLine(draft.host)}? The host stops getting "finish your listing" emails for it. This can't be undone.`)) return;
-    const token = localStorage.getItem("vencome_token");
+    const token = getAdminToken();
     const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/drafts/${draft._id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
     if (!res.ok) return onToast("Couldn't delete the draft");
     onToast("Draft deleted");
@@ -2648,7 +2643,7 @@ function AdminDraftsPanel({ showTest, onToast, onChanged, autoOpenId, onAutoOpen
     setUploading(true);
     setEditError("");
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const body = new FormData();
       body.append("file", file);
       const res = await fetch(`${import.meta.env.VITE_API_URL}/upload`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body });
@@ -2667,7 +2662,7 @@ function AdminDraftsPanel({ showTest, onToast, onChanged, autoOpenId, onAutoOpen
     setSaving(true);
     setEditError("");
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/drafts/${openDraft._id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -2740,7 +2735,7 @@ function AdminDraftsPanel({ showTest, onToast, onChanged, autoOpenId, onAutoOpen
     const timer = setTimeout(async () => {
       setPickLoading(true);
       try {
-        const token = localStorage.getItem("vencome_token");
+        const token = getAdminToken();
         const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/users?q=${encodeURIComponent(pickQuery.trim())}&limit=8`, { headers: { Authorization: `Bearer ${token}` } });
         const data = await res.json().catch(() => ({}));
         if (!cancelled) setPickResults(res.ok ? data.users || [] : []);
@@ -3054,7 +3049,7 @@ function ListingsSection({
   const [exporting, setExporting] = useState(false);
   useEffect(() => {
     fetch(`${import.meta.env.VITE_API_URL}/admin/categories`, {
-      headers: { Authorization: `Bearer ${localStorage.getItem("vencome_token")}` },
+      headers: { Authorization: `Bearer ${getAdminToken()}` },
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => setCategoryOptions(data?.categories || []))
@@ -3068,7 +3063,7 @@ function ListingsSection({
   };
 
   const patchProperty = async (id, body) => {
-    const token = localStorage.getItem("vencome_token");
+    const token = getAdminToken();
     const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/properties/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -3677,7 +3672,7 @@ function HomepageOrderPanel({ onToast }) {
     const load = async () => {
       setLoading(true);
       try {
-        const token = localStorage.getItem("vencome_token");
+        const token = getAdminToken();
         const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/properties?limit=500`, {
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -3710,7 +3705,7 @@ function HomepageOrderPanel({ onToast }) {
   const persistOrder = async () => {
     dragIndex.current = null;
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       await fetch(`${import.meta.env.VITE_API_URL}/admin/properties/reorder`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -3760,7 +3755,7 @@ function InvoicesSection({ onToast }) {
   const loadInvoices = async (search = "") => {
     setLoading(true);
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const params = new URLSearchParams({ limit: "50" });
       if (search) params.set("q", search);
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/invoices?${params.toString()}`, {
@@ -3780,13 +3775,12 @@ function InvoicesSection({ onToast }) {
   useEffect(() => {
     const timer = window.setTimeout(() => loadInvoices(query), 300);
     return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
 
   const handleDownload = async (invoice) => {
     setBusyId(invoice.bookingId);
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/invoices/${invoice.bookingId}/download`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -3810,7 +3804,7 @@ function InvoicesSection({ onToast }) {
   const handleResend = async (invoice) => {
     setBusyId(invoice.bookingId);
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/invoices/${invoice.bookingId}/resend`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
@@ -3925,7 +3919,7 @@ function TeamSection({ onToast }) {
   const loadTeam = async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/team`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -3951,7 +3945,7 @@ function TeamSection({ onToast }) {
 
   const saveTitle = async (member) => {
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/team/${member._id}/title`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -3969,7 +3963,7 @@ function TeamSection({ onToast }) {
   const changeRole = async (member, adminRole) => {
     setSavingRoleId(member._id);
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/team/${member._id}/role`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -3988,7 +3982,7 @@ function TeamSection({ onToast }) {
   const revokeAccess = async (member) => {
     if (!(await confirm(`Revoke admin access for ${member.displayName || member.email}?`))) return;
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/users/${member._id}/admin`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -4020,7 +4014,7 @@ function TeamSection({ onToast }) {
     setInviting(true);
     setInviteError("");
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/team/invite`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -4246,7 +4240,7 @@ function CategoriesSection({ onToast }) {
   const persistCategoryOrder = async () => {
     dragCategoryIndex.current = null;
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       await fetch(`${import.meta.env.VITE_API_URL}/admin/categories/reorder`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -4261,7 +4255,7 @@ function CategoriesSection({ onToast }) {
   const loadCategories = async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/categories`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -4341,7 +4335,7 @@ function CategoriesSection({ onToast }) {
 
     setSavingSub(true);
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const url = editingSubId
         ? `${import.meta.env.VITE_API_URL}/admin/categories/${editingId}/subcategories/${editingSubId}`
         : `${import.meta.env.VITE_API_URL}/admin/categories/${editingId}/subcategories`;
@@ -4376,7 +4370,7 @@ function CategoriesSection({ onToast }) {
     }
 
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/categories/${editingId}/subcategories/${sub._id}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
@@ -4398,7 +4392,7 @@ function CategoriesSection({ onToast }) {
     setSaving(true);
     setFormError("");
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const payload = {
         name: form.name.trim(),
         description: form.description.trim(),
@@ -4436,7 +4430,7 @@ function CategoriesSection({ onToast }) {
   const toggleStatus = async (category) => {
     const nextStatus = category.status === "published" ? "draft" : "published";
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/categories/${category._id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -4453,7 +4447,7 @@ function CategoriesSection({ onToast }) {
   const handleDelete = async (category) => {
     if (!(await confirm(`Delete "${category.name}"? This cannot be undone.`))) return;
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/categories/${category._id}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
@@ -4641,7 +4635,7 @@ function CategoriesSection({ onToast }) {
                 const uploadData = new FormData();
                 uploadData.append("file", file);
                 try {
-                  const token = localStorage.getItem("vencome_token");
+                  const token = getAdminToken();
                   const res = await fetch(`${import.meta.env.VITE_API_URL}/upload`, {
                     method: "POST",
                     headers: { Authorization: `Bearer ${token}` },
@@ -4721,7 +4715,7 @@ function CategoriesSection({ onToast }) {
                     const uploadData = new FormData();
                     uploadData.append("file", file);
                     try {
-                      const token = localStorage.getItem("vencome_token");
+                      const token = getAdminToken();
                       const res = await fetch(`${import.meta.env.VITE_API_URL}/upload`, {
                         method: "POST",
                         headers: { Authorization: `Bearer ${token}` },
@@ -4824,7 +4818,7 @@ function SeoPagesSection({ onToast }) {
 
   const authHeaders = () => ({
     "Content-Type": "application/json",
-    Authorization: `Bearer ${localStorage.getItem("vencome_token")}`,
+    Authorization: `Bearer ${getAdminToken()}`,
   });
 
   const loadRows = async ({ quiet = false } = {}) => {
@@ -5051,7 +5045,7 @@ function MarketsSection({ bookings, onToast }) {
   const loadMarkets = async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/markets`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -5112,7 +5106,7 @@ function MarketsSection({ bookings, onToast }) {
     }
     setSaving(true);
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const payload = {
         name: form.name.trim(),
         flag: form.flag.trim() || "🌍",
@@ -5150,7 +5144,7 @@ function MarketsSection({ bookings, onToast }) {
   const handleDelete = async (market) => {
     if (!(await confirm(`Delete "${market.name}"? This cannot be undone.`))) return;
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/markets/${market._id}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
@@ -5391,25 +5385,23 @@ function BroadcastSection({ users, stats }) {
   const [history, setHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(true);
 
-  const token = localStorage.getItem("vencome_token");
 
   const loadTemplates = useCallback(async () => {
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/broadcast/templates`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${getAdminToken()}` },
       });
       if (res.ok) setTemplates((await res.json()).templates || []);
     } catch (err) {
       console.error("Failed to load templates:", err);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const loadHistory = useCallback(async () => {
     setHistoryLoading(true);
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/broadcast/history`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${getAdminToken()}` },
       });
       if (res.ok) setHistory((await res.json()).broadcasts || []);
     } catch (err) {
@@ -5417,7 +5409,6 @@ function BroadcastSection({ users, stats }) {
     } finally {
       setHistoryLoading(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -5430,13 +5421,12 @@ function BroadcastSection({ users, stats }) {
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/broadcast/audiences`, { headers: { Authorization: `Bearer ${token}` } });
+        const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/broadcast/audiences`, { headers: { Authorization: `Bearer ${getAdminToken()}` } });
         if (res.ok) setAudiences(await res.json());
       } catch (err) {
         console.error("Failed to load broadcast audiences:", err);
       }
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Platform-wide totals (stats), not the one page of users this has.
@@ -5469,7 +5459,7 @@ function BroadcastSection({ users, stats }) {
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/broadcast`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAdminToken()}` },
         body: JSON.stringify({
           subject,
           message,
@@ -5502,7 +5492,7 @@ function BroadcastSection({ users, stats }) {
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/broadcast/test`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAdminToken()}` },
         body: JSON.stringify({ subject, message }),
       });
       const data = await res.json().catch(() => ({}));
@@ -5517,7 +5507,7 @@ function BroadcastSection({ users, stats }) {
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/broadcast/templates`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAdminToken()}` },
         body: JSON.stringify({ name: templateName.trim(), subject, message }),
       });
       if (!res.ok) throw new Error();
@@ -5540,7 +5530,7 @@ function BroadcastSection({ users, stats }) {
     try {
       await fetch(`${import.meta.env.VITE_API_URL}/admin/broadcast/templates/${template._id}`, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${getAdminToken()}` },
       });
       loadTemplates();
     } catch (err) {
@@ -5553,7 +5543,7 @@ function BroadcastSection({ users, stats }) {
     try {
       await fetch(`${import.meta.env.VITE_API_URL}/admin/broadcast/${broadcast._id}`, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${getAdminToken()}` },
       });
       loadHistory();
     } catch (err) {
@@ -5786,11 +5776,10 @@ function SystemEmailTemplates() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const bodyRef = useRef(null);
-  const token = localStorage.getItem("vencome_token");
   const api = (path, options = {}) =>
     fetch(`${import.meta.env.VITE_API_URL}/admin/email-templates${path}`, {
       ...options,
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAdminToken()}` },
     });
 
   const load = useCallback(async (keepKey) => {
@@ -5803,7 +5792,6 @@ function SystemEmailTemplates() {
       setSelectedKey(chosen.key);
       setDraft({ ...(chosen.current || chosen.default) });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -5832,7 +5820,6 @@ function SystemEmailTemplates() {
       }
     }, 400);
     return () => { active = false; clearTimeout(timer); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedKey, draft]);
 
   const choose = (template) => {
@@ -5988,7 +5975,7 @@ function VisitorAnalyticsPanel() {
     const load = async () => {
       setLoading(true);
       try {
-        const token = localStorage.getItem("vencome_token");
+        const token = getAdminToken();
         const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/analytics/visitors?days=${days}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -6083,7 +6070,7 @@ function SearchAnalyticsPanel() {
     const load = async () => {
       setLoading(true);
       try {
-        const token = localStorage.getItem("vencome_token");
+        const token = getAdminToken();
         const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/analytics/searches?days=${days}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -6326,7 +6313,7 @@ function ContentSection({ blogs, fetchBlogs, blogForm, setBlogForm, editingBlog,
           new Promise((resolve, reject) => {
             const formData = new FormData();
             formData.append("file", blobInfo.blob(), blobInfo.filename());
-            const token = localStorage.getItem("vencome_token");
+            const token = getAdminToken();
             fetch(`${import.meta.env.VITE_API_URL}/upload`, {
               method: "POST",
               headers: { Authorization: `Bearer ${token}` },
@@ -6384,7 +6371,7 @@ function ContentSection({ blogs, fetchBlogs, blogForm, setBlogForm, editingBlog,
     }
     setBlogLoading(true);
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const url = editingBlog
         ? `${import.meta.env.VITE_API_URL}/blog/${editingBlog._id}`
         : `${import.meta.env.VITE_API_URL}/blog`;
@@ -6422,7 +6409,7 @@ function ContentSection({ blogs, fetchBlogs, blogForm, setBlogForm, editingBlog,
     // an empty string on save).
     let fullBlog = blog;
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/blog/admin/${blog._id}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -6441,13 +6428,13 @@ function ContentSection({ blogs, fetchBlogs, blogForm, setBlogForm, editingBlog,
 
   const handleDelete = async (id) => {
     if (!(await confirm("Delete this blog post?"))) return;
-    const token = localStorage.getItem("vencome_token");
+    const token = getAdminToken();
     await fetch(`${import.meta.env.VITE_API_URL}/blog/${id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
     fetchBlogs();
   };
 
   const handlePublish = async (blog) => {
-    const token = localStorage.getItem("vencome_token");
+    const token = getAdminToken();
     await fetch(`${import.meta.env.VITE_API_URL}/blog/${blog._id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -6529,7 +6516,7 @@ function ContentSection({ blogs, fetchBlogs, blogForm, setBlogForm, editingBlog,
                     const formData = new FormData();
                     formData.append("file", file);
                     try {
-                      const token = localStorage.getItem("vencome_token");
+                      const token = getAdminToken();
                       const res = await fetch(`${import.meta.env.VITE_API_URL}/upload`, {
                         method: "POST",
                         headers: { Authorization: `Bearer ${token}` },
@@ -6658,7 +6645,7 @@ function DepositClaimsPanel({ onToast }) {
   const load = async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/bookings/deposit-claims`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -6679,7 +6666,7 @@ function DepositClaimsPanel({ onToast }) {
     const approvedAmount = approvedAmounts[booking._id] ?? booking.deposit.claim.amount;
     setResolvingId(booking._id);
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/bookings/${booking._id}/deposit/resolve`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -7217,7 +7204,7 @@ function DisputesSection({ disputes, setDisputes, disputesFilter, setDisputesFil
 
   const updateDisputeStatus = async (id, status) => {
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/reports/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -7421,7 +7408,7 @@ function SupportTicketDetailModal({ ticketId, isOpen, onClose, onToast, myAdmin,
   useEffect(() => {
     if (!isOpen || !ticketId) return;
     setLoading(true);
-    const token = localStorage.getItem("vencome_token");
+    const token = getAdminToken();
     fetch(`${import.meta.env.VITE_API_URL}/support/tickets/${ticketId}`, {
       headers: { Authorization: `Bearer ${token}` },
     })
@@ -7444,7 +7431,7 @@ function SupportTicketDetailModal({ ticketId, isOpen, onClose, onToast, myAdmin,
   // below isn't appended twice.
   useEffect(() => {
     if (!isOpen || !ticketId) return undefined;
-    const token = localStorage.getItem("vencome_token");
+    const token = getAdminToken();
     const socket = initSocket(token);
     socket.emit("joinTicket", ticketId);
 
@@ -7472,7 +7459,7 @@ function SupportTicketDetailModal({ ticketId, isOpen, onClose, onToast, myAdmin,
     const prevTicket = ticket;
     setTicket((current) => (current ? { ...current, ...updates } : current));
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/support-tickets/${ticketId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -7495,7 +7482,7 @@ function SupportTicketDetailModal({ ticketId, isOpen, onClose, onToast, myAdmin,
     if (!replyText.trim() || sending) return;
     setSending(true);
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const formData = new FormData();
       formData.append("body", replyText.trim());
       if (replyFile) formData.append("attachment", replyFile);
@@ -7669,7 +7656,7 @@ function SupportTicketsSection({ onToast, myAdmin }) {
     async (pageNum) => {
       setLoading(true);
       try {
-        const token = localStorage.getItem("vencome_token");
+        const token = getAdminToken();
         const params = new URLSearchParams({ page: String(pageNum), limit: "20" });
         if (statusFilter) params.set("status", statusFilter);
         if (categoryFilter) params.set("category", categoryFilter);
@@ -7862,7 +7849,6 @@ function CommunicationsSection() {
   const [scheduledTotal, setScheduledTotal] = useState(0);
   const [scheduledLoading, setScheduledLoading] = useState(false);
   const [scheduledError, setScheduledError] = useState("");
-  const token = localStorage.getItem("vencome_token");
 
   const filterParams = useCallback(() => {
     const params = new URLSearchParams();
@@ -7884,7 +7870,7 @@ function CommunicationsSection() {
         if (from) params.set("from", from);
         if (to) params.set("to", to);
         const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/emails?${params.toString()}`, {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: { Authorization: `Bearer ${getAdminToken()}` },
         });
         if (!res.ok) throw new Error("Couldn't load emails.");
         const data = await res.json();
@@ -7903,7 +7889,6 @@ function CommunicationsSection() {
         setLoading(false);
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [filterParams, from, to]
   );
 
@@ -7919,7 +7904,7 @@ function CommunicationsSection() {
     const params = filterParams();
     params.set("month", month);
     setCalendarError("");
-    fetch(`${import.meta.env.VITE_API_URL}/admin/emails/calendar?${params.toString()}`, { headers: { Authorization: `Bearer ${token}` } })
+    fetch(`${import.meta.env.VITE_API_URL}/admin/emails/calendar?${params.toString()}`, { headers: { Authorization: `Bearer ${getAdminToken()}` } })
       .then((res) => {
         if (!res.ok) throw new Error("Couldn't load the calendar.");
         return res.json();
@@ -7929,14 +7914,13 @@ function CommunicationsSection() {
         setCalendarDays({});
         setCalendarError(err.message || "Couldn't load the calendar.");
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, month, filterParams]);
 
   const loadScheduled = useCallback(async function fetchScheduledPage(pageNum = 1) {
     setScheduledLoading(true);
     setScheduledError("");
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/broadcast/history?status=scheduled&page=${pageNum}&limit=25`, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/broadcast/history?status=scheduled&page=${pageNum}&limit=25`, { headers: { Authorization: `Bearer ${getAdminToken()}` } });
       if (!res.ok) throw new Error("Couldn't load scheduled broadcasts.");
       const data = await res.json();
       const lastPage = Math.max(1, data.pages || 1);
@@ -7952,7 +7936,7 @@ function CommunicationsSection() {
     } finally {
       setScheduledLoading(false);
     }
-  }, [token]);
+  }, []);
 
   useEffect(() => {
     if (view === "scheduled") loadScheduled(1);
@@ -7961,7 +7945,7 @@ function CommunicationsSection() {
   const cancelScheduled = async (broadcast) => {
     if (!window.confirm(`Cancel the scheduled broadcast "${broadcast.subject}"? It won't be sent.`)) return;
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/broadcast/${broadcast._id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/broadcast/${broadcast._id}`, { method: "DELETE", headers: { Authorization: `Bearer ${getAdminToken()}` } });
       if (!res.ok) throw new Error("Couldn't cancel the scheduled broadcast.");
       await loadScheduled(scheduledPage);
     } catch (err) {
@@ -8253,7 +8237,7 @@ function LeasesSection({ onToast }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/leases?attention=${attention}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -8279,7 +8263,7 @@ function LeasesSection({ onToast }) {
     }
     setBusyId(lease.groupId);
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/leases/${lease.groupId}/${action}`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -8414,7 +8398,7 @@ function MembershipsSection({ onToast }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/memberships?status=${status}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -8446,7 +8430,7 @@ function MembershipsSection({ onToast }) {
 
     setBusyId(membership.id);
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const path = action === "end" ? "end" : "deposit";
       const body = { confirm: "true", note: note.trim(), ...(action === "end" ? {} : { hold: holding }) };
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/memberships/${membership.id}/${path}`, {
@@ -8574,7 +8558,7 @@ function ClaimsSection({ onToast }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/claims?status=${status}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -8601,7 +8585,7 @@ function ClaimsSection({ onToast }) {
     }
     setBusyId(booking._id);
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/claims/${booking._id}/resolve`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -8732,13 +8716,12 @@ function CommissionSection({ onToast }) {
   const [savingDefault, setSavingDefault] = useState(false);
   const [savingMarketId, setSavingMarketId] = useState(null);
 
-  const token = localStorage.getItem("vencome_token");
 
   const load = async () => {
     setLoading(true);
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/commission`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${getAdminToken()}` },
       });
       if (res.ok) {
         const data = await res.json();
@@ -8759,12 +8742,10 @@ function CommissionSection({ onToast }) {
     } finally {
       setLoading(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   };
 
   useEffect(() => {
     load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const saveDefaultRate = async () => {
@@ -8772,7 +8753,7 @@ function CommissionSection({ onToast }) {
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/commission`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAdminToken()}` },
         body: JSON.stringify({ defaultCommissionRate: Number(defaultRate) }),
       });
       const data = await res.json().catch(() => ({}));
@@ -8794,7 +8775,7 @@ function CommissionSection({ onToast }) {
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/commission/markets/${row._id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAdminToken()}` },
         body: JSON.stringify({ commissionRate: row.rate, commissionOverrideActive: row.active }),
       });
       const data = await res.json().catch(() => ({}));
@@ -9162,7 +9143,6 @@ function PlaceholderSection({ title }) {
 }
 
 export default function AdminDashboard() {
-  const token = localStorage.getItem("vencome_token");
   // "New listing" admin email links to /admin?section=listings&review=<id>
   // so a click goes straight to that specific listing instead of a bare
   // /admin the admin then has to search the Listings tab from.
@@ -9185,7 +9165,7 @@ export default function AdminDashboard() {
   // session ended, so the stale sign-in is cleared; a 403 means this account
   // isn't an admin, so its normal session is left alone.
   const leaveToAdminLogin = (reason) => {
-    if (reason === "expired") ["vencome_token", "vencome_user", "vencome_refresh", "token", "user"].forEach((key) => localStorage.removeItem(key));
+    if (reason === "expired") clearAdminSession();
     window.location.assign(`/admin/login?reason=${reason}`);
   };
 
@@ -9206,7 +9186,7 @@ export default function AdminDashboard() {
         confirming = true;
         setTimeout(async () => {
           try {
-            const check = await originalFetch(`${adminApi}/me`, { headers: { Authorization: `Bearer ${localStorage.getItem("vencome_token")}` } });
+            const check = await originalFetch(`${adminApi}/me`, { headers: { Authorization: `Bearer ${getAdminToken()}` } });
             if (check.status === 401) leaveToAdminLogin("expired");
           } catch {
             // can't reach the server: stay where we are
@@ -9222,6 +9202,14 @@ export default function AdminDashboard() {
     };
   }, []);
 
+  // Keeps the session going while the admin is working (see adminSession.js).
+  useEffect(() => {
+    const events = ["pointerdown", "keydown", "scroll"];
+    events.forEach((event) => window.addEventListener(event, renewAdminSession, { capture: true, passive: true }));
+    renewAdminSession();
+    return () => events.forEach((event) => window.removeEventListener(event, renewAdminSession, { capture: true }));
+  }, []);
+
   // Ask the server who the admin is. Only real admins get an answer (unlike
   // /auth/me, which answers for any signed-in account), so nothing in the
   // panel shows until access is confirmed.
@@ -9232,7 +9220,7 @@ export default function AdminDashboard() {
       for (let attempt = 0; attempt < 3; attempt += 1) {
         try {
           const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/me`, {
-            headers: { Authorization: `Bearer ${token}` },
+            headers: { Authorization: `Bearer ${getAdminToken()}` },
           });
           if (res.status === 403) return leaveToAdminLogin("not-admin");
           if (res.ok) return setMyAdmin(await res.json());
@@ -9245,7 +9233,7 @@ export default function AdminDashboard() {
       setAccessProblem("We couldn't confirm your admin access just now. This is usually a momentary server problem.");
     };
     loadMyAdmin();
-  }, [token]);
+  }, []);
 
   useEffect(() => {
     if (myAdmin && !canAccessSection(myAdmin.adminRole, activeSection)) {
@@ -9323,7 +9311,7 @@ export default function AdminDashboard() {
   const [openUserMenuId, setOpenUserMenuId] = useState(null);
   const handleVerifyUser = async (userId, action) => {
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/users/${userId}/verify`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -9340,7 +9328,7 @@ export default function AdminDashboard() {
 
   const handleSuspendUser = async (userId, ban) => {
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/users/${userId}/ban`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -9364,7 +9352,7 @@ export default function AdminDashboard() {
   const [editingUser, setEditingUser] = useState(null);
   const [viewingUserDetail, setViewingUserDetail] = useState(null);
   const handleSubmitEditUser = async (userId, form) => {
-    const token = localStorage.getItem("vencome_token");
+    const token = getAdminToken();
     const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/users/${userId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -9378,7 +9366,7 @@ export default function AdminDashboard() {
   };
 
   const handleCreateHost = async ({ email, firstName, lastName, phoneNumber }) => {
-    const token = localStorage.getItem("vencome_token");
+    const token = getAdminToken();
     const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/users/create-host`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -9396,7 +9384,7 @@ export default function AdminDashboard() {
 
   const handleResetPasswordUser = async (userId) => {
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/users/${userId}/reset-password`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
@@ -9418,7 +9406,7 @@ export default function AdminDashboard() {
     );
     if (reason === null) return; // cancelled
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/users/${user._id}/support-access/request`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -9443,7 +9431,7 @@ export default function AdminDashboard() {
   const handleImpersonateUser = async (user) => {
     if (!(await confirm(`Log in as ${getUserDisplayName(user)}? This will be logged.`, { danger: false, confirmLabel: "Log in" }))) return;
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/users/${user._id}/impersonate`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
@@ -9468,7 +9456,7 @@ export default function AdminDashboard() {
 
   const handleFlagUser = async (user, flag) => {
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/users/${user._id}/flag`, {
         method: "PATCH",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -9487,7 +9475,7 @@ export default function AdminDashboard() {
   const handleDeleteUser = async (user) => {
     if (!(await confirm(`Delete ${getUserDisplayName(user)}? This can't be undone.`))) return;
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/users/${user._id}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
@@ -9530,7 +9518,7 @@ export default function AdminDashboard() {
     const loadSettings = async () => {
       try {
         const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/settings`, {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: { Authorization: `Bearer ${getAdminToken()}` },
         });
         if (res.ok) {
           const data = await res.json();
@@ -9543,14 +9531,14 @@ export default function AdminDashboard() {
       }
     };
     loadSettings();
-  }, [token]);
+  }, []);
 
   const handleSaveSettings = async () => {
     setSavingSettings(true);
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/settings`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAdminToken()}` },
         body: JSON.stringify(generalSettings),
       });
       const data = await res.json().catch(() => ({}));
@@ -9578,7 +9566,7 @@ export default function AdminDashboard() {
     try {
       const days = PAYMENTS_RANGE_DAYS[rangeLabel] || 30;
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/payments?range=${days}`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${getAdminToken()}` },
       });
       if (res.ok) {
         const data = await res.json();
@@ -9588,7 +9576,7 @@ export default function AdminDashboard() {
     } catch (err) {
       console.error("Failed to fetch payments:", err);
     }
-  }, [token]);
+  }, []);
 
   useEffect(() => {
     fetchPayments(paymentsRange);
@@ -9598,7 +9586,7 @@ export default function AdminDashboard() {
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/payments/${transaction.bookingId}/release`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${getAdminToken()}` },
       });
       const data = await res.json();
       if (res.ok) {
@@ -9618,7 +9606,7 @@ export default function AdminDashboard() {
   const fetchUsers = useCallback(async (page, { tab, query, showTest }) => {
     setUsersLoading(true);
     try {
-      const authToken = localStorage.getItem("vencome_token");
+      const authToken = getAdminToken();
       const headers = { Authorization: `Bearer ${authToken}` };
       const API = import.meta.env.VITE_API_URL;
       const params = new URLSearchParams({ page, limit: 20, tab });
@@ -9672,7 +9660,7 @@ export default function AdminDashboard() {
 
   // Every page of the current filter, then a CSV of it.
   const exportListingsCsv = useCallback(async (filter) => {
-    const headers = { Authorization: `Bearer ${localStorage.getItem("vencome_token")}` };
+    const headers = { Authorization: `Bearer ${getAdminToken()}` };
     const all = [];
     for (let page = 1, pages = 1; page <= pages; page += 1) {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/properties?${listingParams(page, 200, filter)}`, { headers });
@@ -9689,7 +9677,7 @@ export default function AdminDashboard() {
     const request = ++listingsRequest.current;
     setListingsLoading(true);
     try {
-      const authToken = localStorage.getItem("vencome_token");
+      const authToken = getAdminToken();
       const headers = { Authorization: `Bearer ${authToken}` };
       const API = import.meta.env.VITE_API_URL;
       const params = listingParams(page, 50, { status, showTest });
@@ -9752,7 +9740,7 @@ export default function AdminDashboard() {
   // isActive (which is also false for auto-deactivated/rejected listings).
   const fetchModerationQueue = useCallback(async () => {
     try {
-      const authToken = localStorage.getItem("vencome_token");
+      const authToken = getAdminToken();
       const res = await fetch(
         `${import.meta.env.VITE_API_URL}/admin/properties?moderationStatus=pending_review&limit=50`,
         { headers: { Authorization: `Bearer ${authToken}` } }
@@ -9796,7 +9784,7 @@ export default function AdminDashboard() {
 
   const fetchBlogs = useCallback(async () => {
     try {
-      const token = localStorage.getItem("vencome_token");
+      const token = getAdminToken();
       const res = await fetch(`${import.meta.env.VITE_API_URL}/blog/admin/all`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -9812,7 +9800,7 @@ export default function AdminDashboard() {
   useEffect(() => {
     const fetchAdminData = async () => {
       try {
-        const headers = { Authorization: `Bearer ${token}` };
+        const headers = { Authorization: `Bearer ${getAdminToken()}` };
 
         const [bookingsRes, analyticsRes, reportsRes, statsRes] = await Promise.all([
           fetch(`${import.meta.env.VITE_API_URL}/admin/bookings?limit=50&excludeTest=true`, { headers }),
@@ -9874,7 +9862,7 @@ export default function AdminDashboard() {
     };
 
     fetchAdminData();
-  }, [token]);
+  }, []);
 
   // Search waits for a pause in typing before asking the server.
   const [debouncedUserQuery, setDebouncedUserQuery] = useState("");
@@ -9894,9 +9882,8 @@ export default function AdminDashboard() {
   }
 
   useEffect(() => {
-    if (!token) return;
     fetchUsers(usersPage, { tab: activeUserTab, query: debouncedUserQuery, showTest: showTestAccounts });
-  }, [token, usersPage, activeUserTab, debouncedUserQuery, showTestAccounts, fetchUsers]);
+  }, [usersPage, activeUserTab, debouncedUserQuery, showTestAccounts, fetchUsers]);
 
   const listingFilterKey = [debouncedListingQuery, locationFilter, typeFilter, noPhotosOnly, vatNotSetOnly, categoryFilter].join("|");
   const [prevListingFilterKey, setPrevListingFilterKey] = useState(listingFilterKey);
@@ -9906,14 +9893,12 @@ export default function AdminDashboard() {
   }
 
   useEffect(() => {
-    if (!token) return;
     fetchListings(listingsPage, { status: listingStatus, showTest: showTestListings });
-  }, [token, listingsPage, listingStatus, showTestListings, fetchListings]);
+  }, [listingsPage, listingStatus, showTestListings, fetchListings]);
 
   useEffect(() => {
-    if (!token) return;
     fetchModerationQueue();
-  }, [token, fetchModerationQueue]);
+  }, [fetchModerationQueue]);
 
   const showToast = (message) => {
     setToastMessage(message);

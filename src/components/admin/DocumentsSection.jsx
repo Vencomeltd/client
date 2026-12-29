@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, FileText, Folder, FolderPlus, Search, Upload } from "lucide-react";
 import WebsiteUploads from "./WebsiteUploads";
+import { getAdminToken } from "../../utils/adminSession";
 
 // Admin -> Documents (build spec section 9.1): one place for every project
 // document. Folders, drag-and-drop upload (50 MB per file), rename, move,
 // delete with confirm, download a file (signed link) or a folder as a zip,
 // search by name. Server: routes/adminDocuments.js.
 const API = () => `${import.meta.env.VITE_API_URL}/admin/documents`;
-const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem("vencome_token")}` });
+const authHeaders = () => ({ Authorization: `Bearer ${getAdminToken()}` });
 
 async function call(path, options = {}) {
   const json = options.body && !(options.body instanceof FormData);
