@@ -33,6 +33,7 @@ import { addHalfDay, halfDayProblem } from "../utils/halfDay";
 import ExtraVatFields from "../components/ExtraVatFields";
 import HalfDayFields from "../components/HalfDayFields";
 import { minBookingHoursPayload } from "../utils/minBookingHours";
+import DraftMembership from "../components/DraftMembership";
 import { BUILDING_SKIPPED_FIELDS, ROOM_SKIPPED_FIELDS, roomFeaturesProblem, roomUnitDetails } from "../utils/buildingListing";
 
 // Load Google Maps script
@@ -330,6 +331,13 @@ const getCustomMinutes = (value, unit) => {
   return unit === "hours" ? numeric * 60 : numeric;
 };
 
+// Added to the "Your listing is live!" message when the draft had a membership.
+const MEMBERSHIP_RESULT = {
+  live: "Your membership is live too.",
+  paused: "Its membership is paused, so nobody can join yet. Check it on the Memberships page.",
+  failed: "We couldn't add its membership. Please set it up again on the Memberships page.",
+};
+
 function StepIndicator({ step, flow = SINGLE_FLOW, incomplete = new Set() }) {
   const currentIndex = flow.indexOf(step);
   return (
@@ -506,6 +514,8 @@ export default function CreateSpace() {
   const [draftId, setDraftId] = useState(null);
   const [draftActionLoading, setDraftActionLoading] = useState(null);
   const [savingDraft, setSavingDraft] = useState(false);
+  // Goes up on every save, so Preview re-checks the membership against it.
+  const [draftSaves, setDraftSaves] = useState(0);
   // Result of the manual "Save Draft" button, shown under the step counter
   // (a native alert() blocked the page until it was dismissed).
   const [draftNotice, setDraftNotice] = useState(null);
@@ -561,6 +571,8 @@ export default function CreateSpace() {
   const [roomSetupError, setRoomSetupError] = useState("");
   // The id of the listing just published (a building gets rooms added to it).
   const [publishedId, setPublishedId] = useState(null);
+  // What became of the draft's membership: "live", "paused", "failed" or null.
+  const [publishedMembership, setPublishedMembership] = useState(null);
 
   useEffect(() => {
     const fetchCategories = async () => {
@@ -1449,6 +1461,7 @@ export default function CreateSpace() {
         return;
       }
       setPublishedId(data.property?._id || null);
+      setPublishedMembership(data.membership || null);
 
       setPublishSuccess(true);
       if (draftId) {
@@ -1538,6 +1551,7 @@ export default function CreateSpace() {
         draftIdRef.current = data.draft._id;
         setDraftId(data.draft._id);
       }
+      setDraftSaves((count) => count + 1);
       if (!silent) {
         setDraftNotice({
           ok: true,
@@ -1582,6 +1596,12 @@ export default function CreateSpace() {
     if (!nothingYet && !(await saveDraft(false))) return; // the notice says it failed
     clearNavGuard();
     navigate(exitPath);
+  };
+
+  // From Preview to the memberships page and back, without losing anything.
+  const editMembership = async () => {
+    await saveDraft(true);
+    navigate(`/host/memberships?draft=${draftId}`);
   };
 
   // Autosave — silently persists progress as a draft whenever the host
@@ -4887,6 +4907,11 @@ export default function CreateSpace() {
                     </div>
                   </div>
                   )}
+                  {/* The memberships page works on the signed-in host's own
+                      listings, so it's not offered to an admin acting for one. */}
+                  {!isBuilding && draftId && !forHostId ? (
+                    <DraftMembership draftId={draftId} saves={draftSaves} onEdit={editMembership} />
+                  ) : null}
                 </div>
               </div>
             ) : null}
@@ -5144,6 +5169,7 @@ export default function CreateSpace() {
                   : isRoom
                   ? `${form.title || "Your room"} has been added to ${form.parentBuildingTitle || "the building"}. Guests can now book it.`
                   : `${form.title || "Your listing"} has been published successfully. Tenants can now discover and book your space.`}
+                {publishedMembership ? ` ${MEMBERSHIP_RESULT[publishedMembership]}` : null}
               </p>
               <div style={{ display: "flex", gap: "12px", justifyContent: "center" }}>
                 <button

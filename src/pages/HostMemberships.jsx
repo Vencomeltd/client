@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { Loader2, Repeat } from "lucide-react";
 import DashboardLayout from "../layouts/DashboardLayout";
-import apiFetch from "../utils/apiClient";
 import { amountText } from "../utils/money";
+import MembershipCard from "../components/MembershipCard";
+import apiFetch from "../utils/apiClient";
 import { unitPrice } from "../utils/vatPricing";
 
+const money = (value) => `£${amountText(value)}`;
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const FIELD = "w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900";
 const LABEL = "mb-1.5 block text-xs font-semibold text-gray-600";
-
-const money = (value) => `£${amountText(value)}`;
 
 // The form for a listing: its saved plan, or sensible starting values taken
 // from the listing's own opening days and hours.
@@ -43,14 +44,20 @@ function PlanForm({ listing, onSaved, onCancel }) {
     }));
 
   const price = Number(form.monthlyPrice) || 0;
-  const pays = unitPrice({ enteredPence: price * 100, status: form.vatStatus }).grossPence / 100;
+  const { netPence, vatPence, grossPence } = unitPrice({ enteredPence: Math.round(price * 100), status: form.vatStatus });
+  const preview = {
+    ...form,
+    monthly: { net: netPence / 100, vat: vatPence / 100, total: grossPence / 100 },
+    minimumMonths: Number(form.minimumMonths),
+    deposit: Number(form.deposit),
+  };
 
   const save = async (event) => {
     event.preventDefault();
     setSaving(true);
     setError("");
     try {
-      const res = await apiFetch(`/memberships/plans/${listing.id}`, { method: "PUT", body: JSON.stringify(form) });
+      const res = await apiFetch(`/memberships/${listing.isDraft ? "draft-plans" : "plans"}/${listing.id}`, { method: "PUT", body: JSON.stringify(form) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not save the plan.");
       onSaved(data.plan);
@@ -134,9 +141,13 @@ function PlanForm({ listing, onSaved, onCancel }) {
       )}
 
       {price > 0 && (
-        <p className="text-sm text-gray-600">
-          A member pays <strong className="text-gray-900">{money(pays)}</strong> a month. Days they don't use are lost.
-        </p>
+        <div>
+          <p className="text-sm text-gray-600">
+            A member pays <strong className="text-gray-900">{money(preview.monthly.total)}</strong> a month. Days they don't use are lost.
+          </p>
+          <p className="mt-4 text-xs font-semibold text-gray-600">What members will see on your listing</p>
+          <MembershipCard offer={preview} className="mt-1.5 max-w-sm" />
+        </div>
       )}
       {error && <p role="alert" className="text-sm font-medium text-red-600">{error}</p>}
 
@@ -200,7 +211,10 @@ export default function HostMemberships() {
   const [listings, setListings] = useState(null);
   const [members, setMembers] = useState(null);
   const [error, setError] = useState("");
-  const [editing, setEditing] = useState(null);
+  // ?draft=<id>: sent here from that draft's Preview step.
+  const [searchParams] = useSearchParams();
+  const fromDraft = searchParams.get("draft");
+  const [editing, setEditing] = useState(fromDraft);
 
   useEffect(() => {
     (async () => {
@@ -220,7 +234,7 @@ export default function HostMemberships() {
         const res = await apiFetch("/memberships/listings");
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Could not load your memberships.");
-        setListings(data.listings);
+        setListings([...(data.drafts || []).map((draft) => ({ ...draft, isDraft: true })), ...data.listings]);
       } catch (err) {
         setError(err.message || "Could not load your memberships.");
       }
@@ -228,7 +242,7 @@ export default function HostMemberships() {
   }, []);
 
   const saved = (id, plan) => {
-    setListings((prev) => prev.map((l) => (l.id === id ? { ...l, plan } : l)));
+    setListings((prev) => prev.map((l) => (l.id === id ? { ...l, plan, problem: null } : l)));
     setEditing(null);
   };
 
@@ -259,13 +273,31 @@ export default function HostMemberships() {
             <section key={listing.id} className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 flex-[1_1_220px]">
-                  <h2 className="break-words text-base font-bold text-gray-900">{listing.title}</h2>
+                  <h2 className="break-words text-base font-bold text-gray-900">
+                    {listing.title}
+                    {listing.isDraft && (
+                      <span className="ml-2 inline-block rounded-full bg-gray-200 px-2.5 py-0.5 align-middle text-xs font-bold text-gray-700">Draft</span>
+                    )}
+                  </h2>
                   {listing.building && <p className="text-xs text-gray-500">{listing.building}</p>}
                   <p className="mt-1 text-sm text-gray-600">
                     {plan
                       ? `${money(plan.monthly.total)} a month · ${plan.daysPerMonth} days · up to ${plan.places} ${plan.places === 1 ? "member" : "members"}${plan.active ? "" : " · paused"}`
                       : "No plan yet"}
                   </p>
+                  {listing.isDraft && plan && (
+                    <p className="mt-1 text-xs text-gray-500">
+                      {plan.active && !listing.problem
+                        ? "Nobody can join yet. It goes live when you publish this listing."
+                        : "It will stay paused when you publish this listing."}
+                    </p>
+                  )}
+                  {listing.problem && <p className="mt-1 text-xs font-medium text-red-600">Please fix it: {listing.problem}</p>}
+                  {listing.isDraft && (
+                    <Link to={`/create-space?draft=${listing.id}`} className="mt-1 inline-block text-xs font-semibold text-[#2E58EC] hover:underline">
+                      Continue this draft
+                    </Link>
+                  )}
                 </div>
                 {!open && (
                   <button
