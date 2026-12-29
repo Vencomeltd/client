@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import apiFetch from "../utils/apiClient";
 import { amountText } from "../utils/money";
+import MembershipCard from "./MembershipCard";
 
 const PaymentElementForm = lazy(() =>
   import("./PaymentForms").then((module) => ({ default: module.PaymentElementForm })),
@@ -61,23 +62,9 @@ export default function MembershipOffer({ propertyId }) {
   };
 
   const full = offer.placesLeft < 1;
-  const days = offer.weekdays.map((day) => day.slice(0, 3)).join(", ");
 
   return (
-    <section aria-labelledby="membership-heading" className="mt-4 rounded-2xl border border-gray-200 bg-white p-5">
-      <h2 id="membership-heading" className="text-base font-bold text-gray-900">Monthly membership</h2>
-      <p className="mt-1 text-2xl font-extrabold text-gray-900">
-        {money(offer.monthly.total)} <span className="text-sm font-medium text-gray-500">a month</span>
-      </p>
-      {offer.monthly.vat > 0 && <p className="text-xs text-gray-500">Includes {money(offer.monthly.vat)} VAT</p>}
-      <ul className="my-3 space-y-1 text-sm text-gray-700">
-        <li>{offer.daysPerMonth} days a month, picked by you</li>
-        <li>{days} · {offer.openTime} to {offer.closeTime}</li>
-        {offer.minimumMonths > 1 && <li>Minimum {offer.minimumMonths} months</li>}
-        {offer.deposit > 0 && <li>{money(offer.deposit)} refundable deposit</li>}
-        {offer.notes && <li className="whitespace-pre-line text-gray-500">{offer.notes}</li>}
-      </ul>
-
+    <MembershipCard offer={offer}>
       {joined ? (
         <p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-800">
           You're a member. <Link to="/memberships" className="font-semibold underline">See your membership</Link>
@@ -105,6 +92,6 @@ export default function MembershipOffer({ propertyId }) {
         </>
       )}
       {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
-    </section>
+    </MembershipCard>
   );
 }
