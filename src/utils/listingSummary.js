@@ -1,3 +1,5 @@
+import { includedItems } from "./includedItems";
+
 // One short paragraph of facts about a listing, built only from what the host
 // entered (type, area, size, capacity, price basis, access, what's included).
 // A field the host left empty is left out, never guessed.
@@ -52,11 +54,7 @@ export function listingSummary(property) {
   const hours = openTime && closeTime && closeTime > openTime ? ` from ${openTime} to ${closeTime}` : "";
   if (days) sentences.push(`Access is ${days}${hours}.`);
 
-  const included = (property.whatsIncluded || "")
-    .split(",")
-    .map((item) => item.trim())
-    .filter((item) => item && !/^0\b/.test(item))
-    .slice(0, 6);
+  const included = includedItems(property).slice(0, 6);
   if (included.length) sentences.push(`Included: ${list(included)}.`);
 
   return sentences.join(" ");

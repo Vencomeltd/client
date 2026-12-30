@@ -62,6 +62,7 @@ import HalfDayPicker from "../components/HalfDayPicker";
 import ListingAtAGlance from "../components/ListingAtAGlance";
 import { loadRelated } from "../utils/relatedListings";
 import { listingSummary } from "../utils/listingSummary";
+import { addOnPrice, addOnsOf, includedItems } from "../utils/includedItems";
 
 const BRAND = {
   navy: "#0A1628",
@@ -911,6 +912,7 @@ export default function PropertyDetails() {
   const [guests, setGuests] = useState(1);
   // Names of the add-ons the guest ticked (single bookings only).
   const [chosenAddOns, setChosenAddOns] = useState([]);
+  const [bookingReason, setBookingReason] = useState("");
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingError, setBookingError] = useState(null);
   const [bookingSuccess, setBookingSuccess] = useState(false);
@@ -1154,6 +1156,7 @@ export default function PropertyDetails() {
       if (saved.checkIn) setCheckIn(saved.checkIn);
       if (saved.checkOut) setCheckOut(saved.checkOut);
       if (saved.guests) setGuests(saved.guests);
+      if (saved.bookingReason) setBookingReason(saved.bookingReason);
       if (saved.bookingMode) setBookingMode(saved.bookingMode);
       if (saved.selectedDurationType) setSelectedDurationType(saved.selectedDurationType);
       localStorage.removeItem("vencome_booking_intent");
@@ -1692,6 +1695,7 @@ export default function PropertyDetails() {
           checkIn,
           checkOut,
           guests,
+          bookingReason,
           bookingMode,
           selectedDurationType,
         }));
@@ -1713,6 +1717,7 @@ export default function PropertyDetails() {
             startDate: new Date(`${leaseConfig.startDate.slice(0, 10)}T09:00:00`).toISOString(),
             months: leaseMonths,
             guests,
+            reason: bookingReason.trim(),
             agreedToTerms: Boolean(property?.listingTerms?.trim()),
           }),
         });
@@ -1813,6 +1818,7 @@ export default function PropertyDetails() {
             propertyId: property._id,
             dates: ranges,
             guests,
+            reason: bookingReason.trim(),
             pricingUnit: selectedTier?.unit,
             agreedToTerms: Boolean(property?.listingTerms?.trim()),
             // Lets the server re-check the dates against the same pattern.
@@ -1840,6 +1846,7 @@ export default function PropertyDetails() {
       formData.append("checkIn", ranges[0].checkIn);
       formData.append("checkOut", ranges[0].checkOut);
       formData.append("guests", guests);
+      formData.append("reason", bookingReason.trim());
       formData.append("extras", JSON.stringify(chosenAddOns));
       if (selectedTier?.unit) {
         formData.append("pricingUnit", selectedTier.unit);
@@ -1879,6 +1886,11 @@ export default function PropertyDetails() {
   // runs once the customer has ticked the checkbox and confirmed. If the
   // listing has no terms, this step is skipped entirely.
   const handleBookClick = () => {
+    if (!bookingReason.trim()) {
+      setBookingError("Please tell the host what you're booking the space for");
+      document.getElementById("booking-reason")?.focus();
+      return;
+    }
     trackSite("book_click", { propertyId: property?._id });
     trackEvent("begin_checkout", {
       currency: "GBP",
@@ -1906,6 +1918,7 @@ export default function PropertyDetails() {
         checkIn,
         checkOut,
         guests,
+        bookingReason,
         bookingMode,
         selectedDurationType,
       }));
@@ -2239,6 +2252,8 @@ export default function PropertyDetails() {
                 onGuestsChange={setGuests}
                 chosenAddOns={chosenAddOns}
                 onChosenAddOnsChange={setChosenAddOns}
+                bookingReason={bookingReason}
+                onBookingReasonChange={setBookingReason}
                 bookingLoading={bookingLoading}
                 bookingError={bookingError}
                 onBook={handleBookClick}
@@ -3325,39 +3340,49 @@ function HostSection({ property }) {
 }
 
 function DescriptionSection({ description, expanded, onToggle }) {
+  const textRef = useRef(null);
+  const [isLong, setIsLong] = useState(false);
+
+  // "Show more" only when the shortened text really hides something. Expanded
+  // text has no height limit, so a long description is never cut off.
+  useEffect(() => {
+    const text = textRef.current;
+    if (!text || expanded) return;
+    const measure = () => setIsLong(text.scrollHeight > text.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(text);
+    return () => observer.disconnect();
+  }, [description, expanded]);
+
   return (
     <div className="border-b border-[#E5E7EB] py-6">
       <h2 className="text-[20px] font-bold text-[#0A1628]">About This Space</h2>
 
-      <motion.div
-        layout
-        animate={{ maxHeight: expanded ? 1000 : 80 }}
-        transition={{ duration: 0.4 }}
-        className="overflow-hidden"
+      <p
+        ref={textRef}
+        className={`mt-4 whitespace-pre-line break-words text-[15px] leading-7 text-[#374151] ${expanded ? "" : "line-clamp-[8]"}`}
       >
-        <p className="mt-4 whitespace-pre-line text-[15px] leading-7 text-[#374151]">
-          {description}
-        </p>
-      </motion.div>
+        {description}
+      </p>
 
-      <button
-        type="button"
-        onClick={onToggle}
-        className="mt-4 text-[14px] font-semibold text-[#305CDE]"
-      >
-        {expanded ? "Show less" : "Show more"}
-      </button>
+      {isLong ? (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={expanded}
+          className="mt-4 text-[14px] font-semibold text-[#305CDE]"
+        >
+          {expanded ? "Show less" : "Show more"}
+        </button>
+      ) : null}
     </div>
   );
 }
 
 function AmenitiesSection({ property }) {
-  // Drop zero-value entries (e.g. "0 SQM") — a field the host never filled
-  // in shouldn't be listed at all, not shown as zero.
-  const items = (property?.whatsIncluded || "")
-    .split(",")
-    .map((item) => item.trim())
-    .filter((item) => item && !/^0\s/.test(item));
+  const items = includedItems(property);
+  const addOns = addOnsOf(property);
 
   return (
     <div className="border-b border-[#E5E7EB] py-6">
@@ -3414,6 +3439,21 @@ function AmenitiesSection({ property }) {
           </p>
         )}
       </div>
+
+      {addOns.length > 0 ? (
+        <div className="mt-6">
+          <h3 className="text-[16px] font-bold text-[#0A1628]">Optional add-ons</h3>
+          <p className="mt-1 text-[13px] text-[#6B7280]">Not included in the price. Choose them when you book.</p>
+          <ul className="mt-3 grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2">
+            {addOns.map((extra) => (
+              <li key={extra.name} className="flex justify-between gap-4 text-[14px] text-[#374151]">
+                <span className="min-w-0 break-words">{extra.name}</span>
+                <span className="shrink-0 font-semibold text-[#0A1628]">{addOnPrice(extra)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -4228,6 +4268,8 @@ function BookingSidebar({
   onGuestsChange,
   chosenAddOns,
   onChosenAddOnsChange,
+  bookingReason,
+  onBookingReasonChange,
   bookingLoading,
   bookingError,
   onBook,
@@ -4826,7 +4868,7 @@ function BookingSidebar({
               />
               <span style={{ flex: 1 }}>{extra.name}</span>
               <span style={{ color: "#6B7280" }}>
-                £{Number(extra.price || 0).toFixed(2)}{extra.vatStatus === "excludes" ? " + VAT" : extra.vatStatus === "includes" ? " inc. VAT" : ""}
+                {addOnPrice(extra)}
               </span>
             </label>
           ))}
@@ -4871,6 +4913,33 @@ function BookingSidebar({
           </div>
         </div>
       )}
+      <div style={{ marginBottom: "14px" }}>
+        <label htmlFor="booking-reason" style={{ fontSize: "13px", fontWeight: "600", color: "#374151", display: "block", marginBottom: "6px" }}>
+          What are you booking the space for?
+        </label>
+        <input
+          id="booking-reason"
+          type="text"
+          value={bookingReason}
+          onChange={(event) => onBookingReasonChange(event.target.value)}
+          maxLength={200}
+          required
+          aria-describedby="booking-reason-hint"
+          placeholder="e.g. Recording a two-person podcast"
+          style={{
+            width: "100%",
+            padding: "10px 12px",
+            borderRadius: "8px",
+            border: "1.5px solid #E5E7EB",
+            fontSize: "14px",
+            boxSizing: "border-box",
+          }}
+        />
+        <p id="booking-reason-hint" style={{ fontSize: "12px", color: "#6B7280", margin: "6px 0 0" }}>
+          One sentence is enough. The host sees this with your booking.
+        </p>
+      </div>
+
       <button
         onClick={onBook}
         disabled={bookingLoading || recurringIncomplete}

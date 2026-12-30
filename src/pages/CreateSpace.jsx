@@ -1127,9 +1127,7 @@ export default function CreateSpace() {
     }
     if (Number(form.sizeSQM) > 0) parts.push(`${form.sizeSQM} SQM`);
     if (Number(form.seatCapacity) > 0) parts.push(`${form.seatCapacity} Seat Capacity`);
-    (form.extras || []).forEach((extra) => {
-      if (extra.name) parts.push(extra.name);
-    });
+    // Add-ons are not listed here: they cost extra, so they aren't included.
     return parts.join(", ");
   };
 
@@ -2838,7 +2836,7 @@ export default function CreateSpace() {
               <div>
                 <SectionHeader
                   title="Features & Add-ons"
-                  subtitle="Tell guests what's included and add any optional add-ons they can include in their booking."
+                  subtitle="Tell guests what's included in the price, and add any optional extras they can pay for."
                 />
 
                 <div className="space-y-6">
@@ -3010,7 +3008,7 @@ export default function CreateSpace() {
                       <div>
                         <p className="text-[15px] font-bold text-[#0A1628]">Add-ons</p>
                         <p className="text-[13px] text-[#6B7280]">
-                          Optional add-ons guests can include in their booking
+                          Optional extras guests pay for on top of the price
                         </p>
                       </div>
                       <button

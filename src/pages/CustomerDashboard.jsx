@@ -27,6 +27,7 @@ import { getUser, updateStoredUser } from "../utils/auth";
 import apiFetch from "../utils/apiClient";
 import PhoneNumberField from "../components/PhoneNumberField";
 import EmailField from "../components/EmailField";
+import { MyQualifications } from "../components/Qualifications";
 
 const SECTION_TITLES = {
   overview: "Overview",
@@ -950,6 +951,10 @@ function ProfileSection() {
           {saving && <Loader2 size={16} className="animate-spin" />}
           {saving ? "Saving..." : "Save Changes"}
         </button>
+      </div>
+
+      <div className="lg:col-span-2">
+        <MyQualifications />
       </div>
     </motion.div>
   );
