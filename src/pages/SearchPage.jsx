@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import Navbar from "../components/Navbar";
 import PropertyCard from "../components/PropertyCard";
-import { getLowestWeeklyRate } from "../utils/dayPricing";
+import { getLowestWeeklyRate, hourlyRateVaries, lowestHourlyRate } from "../utils/dayPricing";
 import Footer from "../components/Footer";
 import { trackEvent } from "../utils/analytics";
 import { optimizedImageUrl } from "../utils/responsiveImage";
@@ -143,13 +143,14 @@ function PropertyMap({ listings }) {
       const hourlyBase = listing.pricing?.hourly > 0 ? listing.pricing.hourly : listing.pricing?.hourlyPrice > 0 ? listing.pricing.hourlyPrice : 0;
       const dailyBase = listing.pricing?.daily > 0 ? listing.pricing.daily : listing.pricing?.weekdayPrice > 0 ? listing.pricing.weekdayPrice : 0;
       const hasDayVariance = (listing.pricing?.customDayPricing?.length || 0) > 0;
-      const hourly = hourlyBase ? getLowestWeeklyRate(hourlyBase, listing.pricing?.customDayPricing) : 0;
+      const hourly = hourlyBase ? lowestHourlyRate(listing.pricing) : 0;
       const daily = dailyBase ? getLowestWeeklyRate(dailyBase, listing.pricing?.customDayPricing) : 0;
       const weekly = listing.pricing?.weekly > 0 ? listing.pricing.weekly : 0;
       const monthly = listing.pricing?.monthly > 0 ? listing.pricing.monthly : 0;
       const price = hourly || daily || weekly || monthly || 0;
       const priceUnit = hourly ? "hr" : daily ? "day" : weekly ? "wk" : monthly ? "mo" : "";
-      const priceLabel = price > 0 ? `${hasDayVariance && (hourly || daily) ? "From " : ""}£${price}/${priceUnit}` : "POA";
+      const varies = hourly ? hourlyRateVaries(listing.pricing) : hasDayVariance && daily;
+      const priceLabel = price > 0 ? `${varies ? "From " : ""}£${price}/${priceUnit}` : "POA";
 
       const marker = new window.google.maps.Marker({
         position,
@@ -528,7 +529,9 @@ export default function SearchPage() {
       );
       // Sort/filter by the cheapest possible rate, matching the "From £X"
       // shown on the card for listings with day-of-week pricing active.
-      return getLowestWeeklyRate(base, listing.pricing?.customDayPricing);
+      return listing.pricing?.hourly || listing.pricing?.hourlyPrice
+        ? lowestHourlyRate(listing.pricing)
+        : getLowestWeeklyRate(base, listing.pricing?.customDayPricing);
     };
 
     const sorted = [...listings].sort((a, b) => {

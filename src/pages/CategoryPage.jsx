@@ -10,7 +10,7 @@ import { apiFetch } from "../utils/api";
 import PropertyCard from "../components/PropertyCard";
 import VencomeLoader from "../components/Loader";
 import TagList from "../components/TagList";
-import { getLowestWeeklyRate } from "../utils/dayPricing";
+import { getLowestWeeklyRate, lowestHourlyRate } from "../utils/dayPricing";
 import useSiteText from "../hooks/useSiteText";
 import FormattedText from "../components/FormattedText";
 import CategoryFaqs from "../components/CategoryFaqs";
@@ -158,7 +158,9 @@ const CategoryPage = () => {
           listing.pricing?.weekdayPrice ||
           0
       );
-      return getLowestWeeklyRate(base, listing.pricing?.customDayPricing);
+      return listing.pricing?.hourly || listing.pricing?.hourlyPrice
+        ? lowestHourlyRate(listing.pricing)
+        : getLowestWeeklyRate(base, listing.pricing?.customDayPricing);
     };
 
     return [...properties].sort((a, b) =>

@@ -2,7 +2,7 @@
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Building2, Heart, MapPin, Star } from "lucide-react";
-import { getLowestWeeklyRate } from "../utils/dayPricing";
+import { getLowestWeeklyRate, hourlyRateVaries, lowestHourlyRate } from "../utils/dayPricing";
 import { quote } from "../utils/vatPricing";
 import { getResponsiveImageProps } from "../utils/responsiveImage";
 import { fromPrice, isBuilding, unitsAvailableText } from "../utils/buildingListing";
@@ -34,13 +34,13 @@ const getListingPrice = (listing) => {
     return { price: `£${formatPrice(q.totalPence / 100)}`, unit: `${unit}${suffix}`, fromPrefix };
   };
 
-  if (p.hourly && p.hourly > 0) return shown("hourly", getLowestWeeklyRate(p.hourly, p.customDayPricing), "/hr", hasDayVariance);
+  if (p.hourly && p.hourly > 0) return shown("hourly", lowestHourlyRate(p), "/hr", hourlyRateVaries(p));
   if (p.daily && p.daily > 0) return shown("daily", getLowestWeeklyRate(p.daily, p.customDayPricing), "/day", hasDayVariance);
   if (p.weekly && p.weekly > 0) return shown("weekly", p.weekly, "/week", false);
   if (p.monthly && p.monthly > 0) return shown("monthly", p.monthly, "/month", false);
 
   if (p.hourlyPrice && p.hourlyPrice > 0)
-    return { price: `£${getLowestWeeklyRate(p.hourlyPrice, p.customDayPricing)}`, unit: "/hr", fromPrefix: hasDayVariance };
+    return { price: `£${lowestHourlyRate(p)}`, unit: "/hr", fromPrefix: hourlyRateVaries(p) };
   if (p.weekdayPrice && p.weekdayPrice > 0)
     return { price: `£${getLowestWeeklyRate(p.weekdayPrice, p.customDayPricing)}`, unit: "/day", fromPrefix: hasDayVariance };
 

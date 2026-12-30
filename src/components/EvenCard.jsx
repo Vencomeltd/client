@@ -1,7 +1,7 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { Star } from "lucide-react";
-import { getLowestWeeklyRate } from "../utils/dayPricing";
+import { getLowestWeeklyRate, hourlyRateVaries, lowestHourlyRate } from "../utils/dayPricing";
 
 const EvenCard = ({ id, data }) => {
   const navigate = useNavigate();
@@ -35,10 +35,10 @@ const EvenCard = ({ id, data }) => {
         </p>
         <div className="flex items-center">
           {(() => {
-            const hasDayVariance = (data.pricing?.customDayPricing?.length || 0) > 0;
             const isHourly = data.pricing?.pricingType === "HOURLY";
             const baseRate = isHourly ? data.pricing?.hourlyPrice : data.pricing?.weekdayPrice;
-            const rate = getLowestWeeklyRate(baseRate, data.pricing?.customDayPricing);
+            const rate = isHourly && baseRate ? lowestHourlyRate(data.pricing) : getLowestWeeklyRate(baseRate, data.pricing?.customDayPricing);
+            const hasDayVariance = isHourly ? hourlyRateVaries(data.pricing) : (data.pricing?.customDayPricing?.length || 0) > 0;
             return (
               <p className="text-lg">
                 {hasDayVariance ? "From " : ""}${rate} / {isHourly ? "hour" : "night"}

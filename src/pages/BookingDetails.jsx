@@ -1585,6 +1585,7 @@ export default function BookingDetails() {
                   label="Duration"
                   value={durationLabel}
                 />
+                {booking.activity && <InfoRow label="Booked for" value={booking.activity} />}
               </div>
             </div>
           </div>

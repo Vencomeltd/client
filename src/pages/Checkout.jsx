@@ -270,6 +270,9 @@ export default function Checkout() {
                       <Users size={14} />
                       {booking.guests} guest{booking.guests !== 1 ? "s" : ""}
                     </div>
+                    {booking.activity && (
+                      <div style={{ fontSize: 13, color: "#374151", marginTop: 6 }}>Booked for: {booking.activity}</div>
+                    )}
                   </div>
 
                   <div style={{ borderTop: "1px solid #F3F4F6", marginTop: 16, paddingTop: 16 }}>

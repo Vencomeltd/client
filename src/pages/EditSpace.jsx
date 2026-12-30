@@ -10,6 +10,8 @@ import { vatPayload, vatFormState, minimumTermPayload } from "../utils/vatForm";
 import { addHalfDay, halfDayFormState, halfDayProblem } from "../utils/halfDay";
 import ExtraVatFields from "../components/ExtraVatFields";
 import HalfDayFields from "../components/HalfDayFields";
+import HourlyRateFields from "../components/HourlyRateFields";
+import { addSpecialRates, specialRatesFormState, specialRatesProblem } from "../utils/specialRates";
 import { minBookingHoursPayload } from "../utils/minBookingHours";
 import BuildingRoomsEditor from "../components/BuildingRoomsEditor";
 import MemberDaysNotice from "../components/MemberDaysNotice";
@@ -91,8 +93,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
       monthly: { enabled: false, price: "" },
       annual: { enabled: false, price: "" },
     },
-    customDayPricingEnabled: false,
-    customDayPricing: [],
+    ...specialRatesFormState(),
     graduatedWeekly: { enabled: false, thresholdWeeks: "", rateAfterThreshold: "" },
     deposit: { enabled: false, amount: "" },
     depositPolicy: { mode: "none", amount: "", longStayFallback: "none" },
@@ -114,6 +115,11 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
     },
     bufferTime: { before: "", after: "" },
     capacity: "",
+    wifi: false,
+    restrooms: "",
+    sizeSQM: "",
+    seatCapacity: "",
+    coverImage: "",
     unitsCount: "1",
     amenities: [],
     rules: "",
@@ -208,7 +214,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
           photoUrls: p.imagesInherited ? [] : p.images || [],
           extras: p.extras || [],
           pricing,
-          customDayPricingEnabled: (p.pricing?.customDayPricing?.length || 0) > 0,
+          ...specialRatesFormState(p.pricing),
           graduatedWeekly: {
             enabled: p.pricing?.graduatedWeekly?.enabled || false,
             thresholdWeeks: p.pricing?.graduatedWeekly?.thresholdWeeks || "",
@@ -219,7 +225,6 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
             amount: p.deposit?.amount || "",
           },
           depositPolicy: depositPolicyFromListing(p.depositPolicy),
-          customDayPricing: p.pricing?.customDayPricing || [],
           singleDayOnly: p.bookingSettings?.singleDayOnly || false,
           minBookingHours: p.minBookingHours ?? "",
           discounts: {
@@ -257,6 +262,11 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
             p.features?.capacity?.toString() ||
             p.features?.seatCapacity?.toString() ||
             "",
+          wifi: !!p.features?.wifi,
+          restrooms: p.features?.restrooms ? String(p.features.restrooms) : "",
+          sizeSQM: p.features?.sizeSQM ? String(p.features.sizeSQM) : "",
+          seatCapacity: p.features?.seatCapacity ? String(p.features.seatCapacity) : "",
+          coverImage: p.imagesInherited ? "" : p.coverImage || "",
           unitsCount: (p.unitsCount || 1).toString(),
           amenities: p.features?.amenities || [],
           rules:
@@ -352,7 +362,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
       alert(featuresProblem);
       return;
     }
-    const halfProblem = halfDayProblem(formData.pricing.daily);
+    const halfProblem = halfDayProblem(formData.pricing.daily) || specialRatesProblem(formData);
     if (halfProblem) {
       alert(halfProblem);
       return;
@@ -374,9 +384,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
       // Always send this explicitly (even empty) -- the server replaces
       // property.pricing wholesale on save, so omitting it here would
       // silently wipe out any customDayPricing set previously.
-      flatPricing.customDayPricing = formData.customDayPricingEnabled
-        ? formData.customDayPricing
-        : [];
+      addSpecialRates(flatPricing, formData);
       // Same wholesale-replace reasoning applies to graduatedWeekly.
       flatPricing.graduatedWeekly =
         formData.graduatedWeekly.enabled && formData.graduatedWeekly.thresholdWeeks && formData.graduatedWeekly.rateAfterThreshold
@@ -426,10 +434,15 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
         "features",
         JSON.stringify({
           capacity: parseInt(formData.capacity, 10) || 0,
+          wifi: !!formData.wifi,
+          restrooms: parseInt(formData.restrooms, 10) || 0,
+          sizeSQM: parseFloat(formData.sizeSQM) || 0,
+          seatCapacity: parseInt(formData.seatCapacity, 10) || 0,
           amenities: formData.amenities || [],
           houseRules: formData.rules || "",
         })
       );
+      if (formData.coverImage) payload.append("coverImage", formData.coverImage);
       payload.append("unitsCount", formData.unitsCount || "1");
       // "" = no minimum. Only meaningful with hourly pricing on.
       payload.append("minBookingHours", formData.pricing.hourly?.enabled ? minBookingHoursPayload(formData.minBookingHours) : "");
@@ -925,6 +938,14 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
                   >
                     {deletingPhotoUrl === url ? "…" : "×"}
                   </button>
+                  <button
+                    type="button"
+                    aria-pressed={formData.coverImage === url}
+                    onClick={() => setFormData((prev) => ({ ...prev, coverImage: url }))}
+                    style={{ display: "block", width: "100%", padding: "6px 0", border: "none", borderTop: "1px solid #E5E7EB", background: formData.coverImage === url ? "#0A1628" : "#fff", color: formData.coverImage === url ? "#fff" : "#0A1628", fontSize: "12px", fontWeight: "600", cursor: "pointer" }}
+                  >
+                    {formData.coverImage === url ? "Cover photo" : "Make cover"}
+                  </button>
                 </div>
               ))}
             </div>
@@ -1313,10 +1334,13 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
                   hours
                 </label>
               )}
+              {key === "hourly" && formData.pricing.hourly?.enabled && (
+                <HourlyRateFields form={formData} onChange={(patch) => setFormData((prev) => ({ ...prev, ...patch }))} />
+              )}
             </div>
           ))}
 
-          {(formData.pricing.hourly?.enabled || formData.pricing.daily?.enabled) && (
+          {formData.pricing.daily?.enabled && (
             <DayOfWeekPricing
               enabled={formData.customDayPricingEnabled}
               customDayPricing={formData.customDayPricing}
@@ -2222,6 +2246,52 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
               }}
             />
           </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "12px", marginBottom: "16px" }}>
+            {[
+              ["restrooms", "Restrooms"],
+              ["sizeSQM", "Size (SQM)"],
+              ["seatCapacity", "Seat capacity"],
+            ].map(([key, label]) => (
+              <label key={key} style={{ fontSize: "13px", fontWeight: "600", color: "#374151" }}>
+                {label}
+                <input
+                  type="number"
+                  min="0"
+                  value={formData[key]}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, [key]: e.target.value }))}
+                  onWheel={(e) => e.target.blur()}
+                  style={{ display: "block", width: "100%", padding: "10px 14px", marginTop: "6px", borderRadius: "8px", border: "1.5px solid #E5E7EB", fontSize: "14px", boxSizing: "border-box" }}
+                />
+              </label>
+            ))}
+          </div>
+          <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "14px", fontWeight: "600", color: "#374151", marginBottom: "16px" }}>
+            <input
+              type="checkbox"
+              checked={formData.wifi}
+              onChange={(e) => setFormData((prev) => ({ ...prev, wifi: e.target.checked }))}
+            />
+            WiFi available
+          </label>
+          <label style={{ fontSize: "13px", fontWeight: "600", color: "#374151", display: "block", marginBottom: "16px" }}>
+            Minimum notice before a booking starts
+            <select
+              value={formData.availability.minNotice}
+              onChange={(e) => setFormData((prev) => ({ ...prev, availability: { ...prev.availability, minNotice: e.target.value } }))}
+              style={{ display: "block", width: "100%", padding: "10px 14px", marginTop: "6px", borderRadius: "8px", border: "1.5px solid #E5E7EB", fontSize: "14px", background: "#fff", boxSizing: "border-box" }}
+            >
+              <option value="">Not set</option>
+              <option value="none">No minimum</option>
+              <option value="1hour">1 hour</option>
+              <option value="2hours">2 hours</option>
+              <option value="6hours">6 hours</option>
+              <option value="12hours">12 hours</option>
+              <option value="24hours">24 hours</option>
+              <option value="48hours">48 hours</option>
+              <option value="72hours">3 days</option>
+              <option value="7days">7 days</option>
+            </select>
+          </label>
           <div>
             <label
               style={{
