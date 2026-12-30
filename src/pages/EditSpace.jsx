@@ -12,6 +12,8 @@ import ExtraVatFields from "../components/ExtraVatFields";
 import HalfDayFields from "../components/HalfDayFields";
 import HourlyRateFields from "../components/HourlyRateFields";
 import { addSpecialRates, specialRatesFormState, specialRatesProblem } from "../utils/specialRates";
+import WeeklySlotsFields from "../components/WeeklySlotsFields";
+import { addWeeklySlots, weeklySlotsFormState, weeklySlotsProblem } from "../utils/weeklySlots";
 import { minBookingHoursPayload } from "../utils/minBookingHours";
 import BuildingRoomsEditor from "../components/BuildingRoomsEditor";
 import MemberDaysNotice from "../components/MemberDaysNotice";
@@ -94,6 +96,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
       annual: { enabled: false, price: "" },
     },
     ...specialRatesFormState(),
+    ...weeklySlotsFormState(),
     graduatedWeekly: { enabled: false, thresholdWeeks: "", rateAfterThreshold: "" },
     deposit: { enabled: false, amount: "" },
     depositPolicy: { mode: "none", amount: "", longStayFallback: "none" },
@@ -215,6 +218,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
           extras: p.extras || [],
           pricing,
           ...specialRatesFormState(p.pricing),
+          ...weeklySlotsFormState(p.pricing),
           graduatedWeekly: {
             enabled: p.pricing?.graduatedWeekly?.enabled || false,
             thresholdWeeks: p.pricing?.graduatedWeekly?.thresholdWeeks || "",
@@ -362,7 +366,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
       alert(featuresProblem);
       return;
     }
-    const halfProblem = halfDayProblem(formData.pricing.daily) || specialRatesProblem(formData);
+    const halfProblem = halfDayProblem(formData.pricing.daily) || specialRatesProblem(formData) || weeklySlotsProblem(formData);
     if (halfProblem) {
       alert(halfProblem);
       return;
@@ -385,6 +389,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
       // property.pricing wholesale on save, so omitting it here would
       // silently wipe out any customDayPricing set previously.
       addSpecialRates(flatPricing, formData);
+      addWeeklySlots(flatPricing, formData);
       // Same wholesale-replace reasoning applies to graduatedWeekly.
       flatPricing.graduatedWeekly =
         formData.graduatedWeekly.enabled && formData.graduatedWeekly.thresholdWeeks && formData.graduatedWeekly.rateAfterThreshold
@@ -1347,6 +1352,11 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
               onChange={(patch) => setFormData((prev) => ({ ...prev, ...patch }))}
             />
           )}
+
+          <WeeklySlotsFields
+            value={formData.weeklySlots}
+            onChange={(weeklySlots) => setFormData((prev) => ({ ...prev, weeklySlots }))}
+          />
 
           {formData.pricing.weekly?.enabled && (
             <div style={{ marginTop: "16px", border: "1.5px solid #E5E7EB", borderRadius: "12px", padding: "16px" }}>

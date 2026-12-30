@@ -34,6 +34,8 @@ import ExtraVatFields from "../components/ExtraVatFields";
 import HalfDayFields from "../components/HalfDayFields";
 import HourlyRateFields from "../components/HourlyRateFields";
 import { addSpecialRates, legacyDraftRates, specialRatesProblem } from "../utils/specialRates";
+import WeeklySlotsFields from "../components/WeeklySlotsFields";
+import { addWeeklySlots, weeklySlotsFormState, weeklySlotsProblem } from "../utils/weeklySlots";
 import { minBookingHoursPayload } from "../utils/minBookingHours";
 import DraftMembership from "../components/DraftMembership";
 import { BUILDING_SKIPPED_FIELDS, ROOM_SKIPPED_FIELDS, roomFeaturesProblem, roomUnitDetails } from "../utils/buildingListing";
@@ -254,6 +256,7 @@ const defaultState = {
   hourlyDayPricing: [],
   // Hourly prices per activity: { name, price, weekendPrice }.
   activityRates: [],
+  ...weeklySlotsFormState(),
   // Graduated/stepped WEEKLY pricing -- e.g. £80/week for the first 8
   // weeks, then £100/week after.
   graduatedWeekly: { enabled: false, thresholdWeeks: "", rateAfterThreshold: "" },
@@ -1247,7 +1250,7 @@ export default function CreateSpace() {
     }
     setPublishIssueStep(null);
 
-    const halfProblem = halfDayProblem(form.pricing?.daily) || specialRatesProblem(form);
+    const halfProblem = halfDayProblem(form.pricing?.daily) || specialRatesProblem(form) || weeklySlotsProblem(form);
     if (halfProblem) {
       setError(halfProblem);
       return;
@@ -1275,6 +1278,7 @@ export default function CreateSpace() {
       addHalfDay(flatPricing, form.pricing?.daily);
 
       addSpecialRates(flatPricing, form);
+      addWeeklySlots(flatPricing, form);
 
       if (form.graduatedWeekly?.enabled && form.graduatedWeekly.thresholdWeeks && form.graduatedWeekly.rateAfterThreshold) {
         flatPricing.graduatedWeekly = {
@@ -3436,6 +3440,11 @@ export default function CreateSpace() {
                       onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
                     />
                   )}
+
+                  <WeeklySlotsFields
+                    value={form.weeklySlots}
+                    onChange={(weeklySlots) => setForm((prev) => ({ ...prev, weeklySlots }))}
+                  />
 
                   {form.pricing.weekly?.enabled && (
                     <div style={{ marginTop: "24px", border: "1.5px solid #E5E7EB", borderRadius: "12px", padding: "20px" }}>

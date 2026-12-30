@@ -55,6 +55,7 @@ import { hostPublicName, verifiedCompanyName } from "../utils/hostName";
 import useSiteText from "../hooks/useSiteText";
 import { BuildingSummary, BuildingUnitsSection } from "../components/BuildingUnits";
 import MembershipOffer from "../components/MembershipOffer";
+import WeeklySlotBooking from "../components/WeeklySlotBooking";
 import { fromPrice, isBuilding, unitAvailability as roomAvailability, unitsAvailableText } from "../utils/buildingListing";
 import { flexibleHours, halfDaySlots } from "../utils/halfDay";
 import { trackSite } from "../utils/siteEvents";
@@ -2292,6 +2293,7 @@ export default function PropertyDetails() {
                 onLeaseConfigChange={setLeaseConfig}
               />
               )}
+              {!buildingListing && <WeeklySlotBooking key={property?._id} property={property} />}
               {!buildingListing && <MembershipOffer propertyId={property?._id || property?.id} />}
             </motion.aside>
           </div>
