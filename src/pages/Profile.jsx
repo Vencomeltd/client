@@ -5,6 +5,7 @@ import apiFetch from "../utils/apiClient";
 import { updateStoredUser } from "../utils/auth";
 import PhoneNumberField from "../components/PhoneNumberField";
 import EmailField from "../components/EmailField";
+import { MyQualifications } from "../components/Qualifications";
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -257,6 +258,8 @@ export default function Profile() {
             {saving && <Loader2 size={16} className="animate-spin" />}
             {saving ? "Saving..." : "Save Changes"}
           </button>
+
+          <MyQualifications />
         </div>
       </div>
     </DashboardLayout>

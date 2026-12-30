@@ -441,6 +441,7 @@ import VencomeLoader from "../components/Loader";
 import SignaturePad from "../components/SignaturePad";
 import DepositV2Panel from "../components/DepositV2Panel";
 import LeasePanel from "../components/LeasePanel";
+import { GuestQualifications } from "../components/Qualifications";
 import {
   AlertTriangle,
   ArrowDownToLine,
@@ -1547,6 +1548,9 @@ export default function BookingDetails() {
                 />
                 {isHost && <InfoRow label="Guests" value={guests} />}
               </div>
+              {isHost && !["cancelled", "declined"].includes(status) && (
+                <GuestQualifications guestId={booking.guest?._id || booking.guest} />
+              )}
             </div>
 
             {/* Stay card */}
@@ -1587,6 +1591,12 @@ export default function BookingDetails() {
                 />
                 {booking.activity && <InfoRow label="Booked for" value={booking.activity} />}
               </div>
+              {booking.reason && (
+                <div className="pt-3">
+                  <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Reason for booking</p>
+                  <p className="mt-1 break-words text-sm text-slate-800">{booking.reason}</p>
+                </div>
+              )}
             </div>
           </div>
 

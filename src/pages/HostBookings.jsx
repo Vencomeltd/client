@@ -3,6 +3,7 @@ import { Check, ClipboardList, Star, X } from "lucide-react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import VencomeLoader from "../components/Loader";
 import ReviewModal from "../components/ReviewModal";
+import { Link } from "react-router-dom";
 import { amountText } from "../utils/money";
 
 const HostBookings = () => {
@@ -160,6 +161,16 @@ const HostBookings = () => {
                     {" -> "}
                     {new Date(booking.checkOut).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
                   </p>
+
+                  {booking.reason && (
+                    <p style={{ fontSize: "13px", color: "#374151", marginBottom: "4px", overflowWrap: "anywhere" }}>
+                      Reason for booking: {booking.reason}
+                    </p>
+                  )}
+
+                  <Link to={`/bookings/${booking._id}`} style={{ fontSize: "13px", fontWeight: "600", color: "#305CDE" }}>
+                    View booking and guest qualifications
+                  </Link>
 
                   <p style={{ fontSize: "18px", fontWeight: "800", color: "#0A1628", marginTop: "8px" }}>
                     £{amountText(booking.totalPrice)}
