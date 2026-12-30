@@ -8,6 +8,7 @@ export default function Footer() {
   const categories = rootData?.footerCategories || [];
   const cities = rootData?.footerCities || [];
   const servicePaths = rootData?.footerServicePaths || {};
+  const emptyServices = new Set(rootData?.footerEmptyServices || []);
   const t = useSiteText();
 
   return (
@@ -149,6 +150,9 @@ export default function Footer() {
                   <ul className="text-gray-500 text-sm space-y-1.5">
                     {subs.map((sub) => (
                       <li key={sub._id}>
+                        {emptyServices.has(sub.name) || (sub.isCategoryLink && category.listingCount === 0) ? (
+                          <span>{sub.name} to Rent</span>
+                        ) : (
                         <Link
                           to={
                             sub.isCategoryLink
@@ -160,6 +164,7 @@ export default function Footer() {
                         >
                           {sub.name} to Rent
                         </Link>
+                        )}
                       </li>
                     ))}
                   </ul>

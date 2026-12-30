@@ -7,8 +7,12 @@ import { optimizedImageUrl } from "../utils/responsiveImage";
 
 const CATEGORIES = ["All", "News", "Guides", "Industry", "Tips", "Updates", "Case Studies"];
 
+// Every post is linked from here. The API returns 20 by default, which left
+// the older posts with no link from anywhere on the site.
+const MAX_POSTS = 200;
+
 export async function loader() {
-  const res = await fetch(`${import.meta.env.VITE_API_URL}/blog`);
+  const res = await fetch(`${import.meta.env.VITE_API_URL}/blog?limit=${MAX_POSTS}`);
   const data = await res.json();
   const payload = { blogs: data.blogs || [] };
   return res.ok ? edgeCached(payload) : payload;
@@ -21,9 +25,18 @@ export function headers({ loaderHeaders }) {
 }
 
 export function meta() {
+  const title = "Blog | VenCome";
+  const description = "Insights, guides, and news from the world of commercial space rental.";
+  const url = "https://www.vencome.com/blog";
   return [
-    { title: "Blog | VenCome" },
-    { name: "description", content: "Insights, guides, and news from the world of commercial space rental." },
+    { title },
+    { name: "description", content: description },
+    { name: "robots", content: "index, follow" },
+    { tagName: "link", rel: "canonical", href: url },
+    { property: "og:type", content: "website" },
+    { property: "og:title", content: title },
+    { property: "og:description", content: description },
+    { property: "og:url", content: url },
   ];
 }
 
@@ -37,8 +50,8 @@ export default function BlogList() {
     const fetchBlogs = async () => {
       try {
         const url = activeCategory === "All"
-          ? `${import.meta.env.VITE_API_URL}/blog`
-          : `${import.meta.env.VITE_API_URL}/blog?category=${activeCategory}`;
+          ? `${import.meta.env.VITE_API_URL}/blog?limit=${MAX_POSTS}`
+          : `${import.meta.env.VITE_API_URL}/blog?limit=${MAX_POSTS}&category=${encodeURIComponent(activeCategory)}`;
         const res = await fetch(url);
         const data = await res.json();
         setBlogs(data.blogs || []);

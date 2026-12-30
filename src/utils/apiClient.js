@@ -1,3 +1,5 @@
+import { clearAdminSession, endViewingAs, getAdminToken, isViewingAs, tokenClaims } from "./adminSession";
+
 const API_URL = import.meta.env.VITE_API_URL;
 
 // Per-tab (sessionStorage) so it can never leak into another tab.
@@ -26,13 +28,23 @@ const SESSION_KEYS = [
 // Clears the sign-in and sends the person back to where they signed in from:
 // admins to the admin sign-in, everyone else to the main one.
 const endSession = () => {
-  let isAdmin = window.location.pathname.startsWith("/admin");
+  // "Log in as user" ran out: back to the admin's own session.
+  if (isViewingAs()) {
+    endViewingAs();
+    window.location.href = "/admin";
+    return;
+  }
+  const onAdminPage = window.location.pathname.startsWith("/admin");
+  let isAdmin = onAdminPage || Boolean(getActAsHost());
   try {
     isAdmin = isAdmin || Boolean(JSON.parse(localStorage.getItem("vencome_user"))?.isAdmin);
   } catch {
     // unreadable stored user: treat as a normal sign-in
   }
   SESSION_KEYS.forEach((key) => localStorage.removeItem(key));
+  // The website's session ended, not the admin panel's: the panel checks its own.
+  if (onAdminPage && getAdminToken()) return;
+  if (isAdmin) clearAdminSession();
   const next = encodeURIComponent(window.location.pathname + window.location.search);
   window.location.href = isAdmin ? "/admin/login?reason=expired" : `/login?next=${next}`;
 };
@@ -61,19 +73,13 @@ const refreshAccessToken = async () => {
   return newToken;
 };
 
-const isTokenExpired = (token, marginMs) => {
-  try {
-    // Tokens are base64url, which atob() can't read as it is.
-    const base64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const decoded = JSON.parse(atob(base64));
-    return decoded.exp * 1000 < Date.now() + marginMs;
-  } catch {
-    return true;
-  }
-};
+const isTokenExpired = (token, marginMs) => (tokenClaims(token)?.exp || 0) * 1000 < Date.now() + marginMs;
 
 export const apiFetch = async (endpoint, options = {}) => {
-  let token = localStorage.getItem("vencome_token");
+  // An admin building a listing for a customer (see below) works as the admin,
+  // whoever is signed in to the website.
+  const actAsHost = getActAsHost();
+  let token = (actAsHost && getAdminToken()) || localStorage.getItem("vencome_token");
 
   // Refresh 5 minutes early, but only a session that can be refreshed. Admin
   // and support-access sessions have no refresh token: they run to their end.
@@ -94,7 +100,6 @@ export const apiFetch = async (endpoint, options = {}) => {
   // An admin building a listing for a customer in the host wizard (see
   // CreateSpace.jsx, ?forHost=). Only draft requests and the create-listing
   // POST carry it, and the server only honours it for admins.
-  const actAsHost = getActAsHost();
   const method = (options.method || "GET").toUpperCase();
   if (actAsHost && (endpoint.startsWith("/drafts") || (endpoint === "/properties" && method === "POST"))) {
     headers["X-Act-As-Host"] = actAsHost;

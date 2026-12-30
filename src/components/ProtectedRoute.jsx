@@ -1,5 +1,6 @@
 import { Navigate } from "react-router-dom";
 import { getToken, getUser } from "../utils/auth";
+import { getAdminToken, getAdminUser } from "../utils/adminSession";
 
 export function ProtectedRoute({ children }) {
   const token = getToken();
@@ -27,8 +28,8 @@ export function CustomerRoute({ children }) {
 }
 
 export function AdminRoute({ children }) {
-  const token = getToken();
-  const user = getUser();
+  const token = getAdminToken();
+  const user = getAdminUser();
   if (!token) return <Navigate to="/admin/login" replace />;
   if (!user?.isAdmin) return <Navigate to="/admin/login" replace />;
   return children;

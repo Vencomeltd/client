@@ -1,10 +1,12 @@
-// The monthly membership a host offers on this space, if any: what it includes,
-// the agreement, and the first payment. Stripe is only loaded once someone
+// The monthly memberships a host offers on this space, if any: a choice when
+// there are several, what the chosen one includes, the agreement, and the first
+// payment. Stripe is only loaded once someone
 // actually gets to the card step.
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import apiFetch from "../utils/apiClient";
 import { amountText } from "../utils/money";
+import MembershipCard, { MembershipDetails } from "./MembershipCard";
 
 const PaymentElementForm = lazy(() =>
   import("./PaymentForms").then((module) => ({ default: module.PaymentElementForm })),
@@ -15,7 +17,8 @@ const button = "w-full rounded-lg bg-[#305CDE] px-4 py-3 text-sm font-bold text-
 
 export default function MembershipOffer({ propertyId }) {
   const navigate = useNavigate();
-  const [offer, setOffer] = useState(null);
+  const [offers, setOffers] = useState([]);
+  const [chosen, setChosen] = useState(null); // a plan id
   const [agreed, setAgreed] = useState(false);
   const [payment, setPayment] = useState(null); // { membershipId, clientSecret, amount }
   const [joined, setJoined] = useState(false);
@@ -24,27 +27,39 @@ export default function MembershipOffer({ propertyId }) {
 
   useEffect(() => {
     let current = true;
-    setOffer(null);
+    setOffers([]);
     setPayment(null);
     setJoined(false);
     setAgreed(false);
     fetch(`${import.meta.env.VITE_API_URL}/memberships/public/${propertyId}`)
       .then((res) => (res.ok ? res.json() : null))
-      .then((data) => current && setOffer(data?.offer || null))
+      .then((data) => {
+        const found = data?.offers || [];
+        if (!current || !found.length) return;
+        setOffers(found);
+        setChosen((found.find((o) => o.placesLeft > 0) || found[0]).id);
+      })
       .catch(() => {}); // no membership box is better than a broken listing
     return () => {
       current = false;
     };
   }, [propertyId]);
 
+  const offer = offers.find((o) => o.id === chosen);
   if (!offer) return null;
+
+  const choose = (id) => {
+    setChosen(id);
+    setAgreed(false); // each has its own agreement
+    setError("");
+  };
 
   const join = async () => {
     if (!localStorage.getItem("vencome_token")) return navigate("/login");
     setBusy(true);
     setError("");
     try {
-      const res = await apiFetch(`/memberships/join/${propertyId}`, { method: "POST", body: JSON.stringify({ agreed }) });
+      const res = await apiFetch(`/memberships/join/${propertyId}`, { method: "POST", body: JSON.stringify({ agreed, planId: offer.id }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not start the membership.");
       setPayment(data);
@@ -61,23 +76,9 @@ export default function MembershipOffer({ propertyId }) {
   };
 
   const full = offer.placesLeft < 1;
-  const days = offer.weekdays.map((day) => day.slice(0, 3)).join(", ");
 
-  return (
-    <section aria-labelledby="membership-heading" className="mt-4 rounded-2xl border border-gray-200 bg-white p-5">
-      <h2 id="membership-heading" className="text-base font-bold text-gray-900">Monthly membership</h2>
-      <p className="mt-1 text-2xl font-extrabold text-gray-900">
-        {money(offer.monthly.total)} <span className="text-sm font-medium text-gray-500">a month</span>
-      </p>
-      {offer.monthly.vat > 0 && <p className="text-xs text-gray-500">Includes {money(offer.monthly.vat)} VAT</p>}
-      <ul className="my-3 space-y-1 text-sm text-gray-700">
-        <li>{offer.daysPerMonth} days a month, picked by you</li>
-        <li>{days} · {offer.openTime} to {offer.closeTime}</li>
-        {offer.minimumMonths > 1 && <li>Minimum {offer.minimumMonths} months</li>}
-        {offer.deposit > 0 && <li>{money(offer.deposit)} refundable deposit</li>}
-        {offer.notes && <li className="whitespace-pre-line text-gray-500">{offer.notes}</li>}
-      </ul>
-
+  const joining = (
+    <>
       {joined ? (
         <p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-800">
           You're a member. <Link to="/memberships" className="font-semibold underline">See your membership</Link>
@@ -105,6 +106,33 @@ export default function MembershipOffer({ propertyId }) {
         </>
       )}
       {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
+    </>
+  );
+
+  if (offers.length === 1) return <MembershipCard offer={offer}>{joining}</MembershipCard>;
+
+  return (
+    <section aria-labelledby="memberships-title" className="mt-4 rounded-2xl border border-gray-200 bg-white p-5">
+      <h2 id="memberships-title" className="text-base font-bold text-gray-900">Monthly memberships</h2>
+      <fieldset disabled={busy || Boolean(payment)} className="mt-3 mb-4 space-y-2 disabled:opacity-60">
+        <legend className="sr-only">Choose a membership</legend>
+        {offers.map((o) => (
+          <label
+            key={o.id}
+            className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm ${
+              o.id === chosen ? "border-[#305CDE] bg-[#EEF2FF]" : "border-gray-200"
+            }`}
+          >
+            <input type="radio" name="membership" checked={o.id === chosen} onChange={() => choose(o.id)} />
+            <span className="min-w-0 flex-1 break-words font-semibold text-gray-900">
+              {o.name || `${o.daysPerMonth} days a month`}
+            </span>
+            <span className="shrink-0 text-gray-600">{o.placesLeft < 1 ? "Full" : money(o.monthly.total)}</span>
+          </label>
+        ))}
+      </fieldset>
+      <MembershipDetails offer={offer} />
+      {joining}
     </section>
   );
 }

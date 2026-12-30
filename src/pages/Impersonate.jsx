@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { startViewingAs } from "../utils/adminSession";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
 // Landing page for admin "Log in as user" (see AdminDashboard.jsx's
-// handleImpersonateUser). Same-tab: the admin's own token/user is saved
-// under vencome_admin_return first, so SupportAccessBanner can restore it
-// when the admin clicks "Return to Admin" or the session expires.
+// handleImpersonateUser). Same-tab: the website switches to the customer until
+// the admin clicks "Return to Admin" in SupportAccessBanner or the session
+// expires. The admin panel's own sign-in is separate and stays as it is.
 export default function Impersonate() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -36,26 +37,10 @@ export default function Impersonate() {
         if (!res.ok) throw new Error("Couldn't load this user");
         const user = await res.json();
 
-        // Keep the admin's own session for "Return to Admin" -- but never
-        // overwrite one that is already saved (that would store a customer's
-        // session as the admin's if this link is opened while already viewing as someone).
-        const adminToken = localStorage.getItem("vencome_token");
-        const adminUser = localStorage.getItem("vencome_user");
-        const saved = JSON.parse(localStorage.getItem("vencome_admin_return") || "null");
-        if (saved) {
-          // Already viewing as someone: keep the admin's own saved session, update who/when.
-          localStorage.setItem("vencome_admin_return", JSON.stringify({ ...saved, userId, userName, expiresAt }));
-        } else if (adminToken && adminUser) {
-          localStorage.setItem(
-            "vencome_admin_return",
-            JSON.stringify({ token: adminToken, user: adminUser, userId, userName, expiresAt })
-          );
-        }
-
-        localStorage.setItem("vencome_token", token);
-        localStorage.setItem("vencome_user", JSON.stringify(user));
+        // The admin panel keeps its own session; the website switches to the customer.
+        startViewingAs(token, user);
         localStorage.setItem("vencome_login_time", Date.now().toString());
-        localStorage.removeItem("vencome_refresh"); // session ends when the 1h token expires, no silent refresh
+        localStorage.setItem("vencome_admin_return", JSON.stringify({ userId, userName, expiresAt }));
         window.location.href = user.isHost ? "/dashboard" : "/customer/dashboard";
       } catch {
         setError("This support access link has expired or is no longer valid.");

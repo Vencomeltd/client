@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import RichText from "../RichText";
+import { getAdminToken } from "../../utils/adminSession";
 import { SITE_CONTENT_BLOCKS, SITE_CONTENT_GROUPS } from "../../content/siteContent";
 
 // Admin -> Site content (build spec section 8). Every editable block on the
@@ -9,7 +10,7 @@ import { SITE_CONTENT_BLOCKS, SITE_CONTENT_GROUPS } from "../../content/siteCont
 const api = (path = "", options = {}) =>
   fetch(`${import.meta.env.VITE_API_URL}/admin/site-content${path}`, {
     ...options,
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("vencome_token")}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAdminToken()}` },
   });
 
 const personName = (user) => user?.displayName || [user?.firstName, user?.lastName].filter(Boolean).join(" ") || user?.email || "admin";

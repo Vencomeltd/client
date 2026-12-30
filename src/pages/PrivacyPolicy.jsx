@@ -30,7 +30,7 @@ const SECTIONS = [
   {
     id: 6,
     title: "Cookies and Tracking",
-    content: "VenCome uses cookies and similar technologies to keep you logged in, remember your preferences, understand how the platform is used, and improve performance. You can control cookie preferences through your browser settings. Disabling certain cookies may affect platform functionality."
+    content: "VenCome uses cookies and similar technologies to keep you logged in, remember your preferences, understand how the platform is used, and improve performance.\n\nWith your consent, we use Google Analytics to measure visits and Microsoft Clarity to see how pages are used, through heatmaps and session replays. What you type into forms is hidden from Clarity. Neither runs unless you accept cookies, and you can change your choice at any time with the Cookie settings link at the bottom of our pages.\n\nYou can also control cookies through your browser settings. Disabling certain cookies may affect platform functionality."
   },
   {
     id: 7,

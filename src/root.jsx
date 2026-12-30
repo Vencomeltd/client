@@ -1,6 +1,6 @@
 import { getSessionId } from "./utils/siteEvents";
 import { useEffect } from "react";
-import { Meta, Links, Scripts, Outlet, ScrollRestoration, redirect } from "react-router";
+import { Meta, Links, Scripts, Outlet, ScrollRestoration, redirect, useLocation } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -13,7 +13,10 @@ import { CurrencyProvider } from "./context/CurrencyContext.jsx";
 import SupportChatWidget from "./components/SupportChatWidget.jsx";
 import NavigationProgress from "./components/NavigationProgress.jsx";
 import CookieConsentBanner from "./components/CookieConsentBanner.jsx";
+import SiteAnalytics from "./components/SiteAnalytics.jsx";
+import SupportAccessBanner from "./components/SupportAccessBanner.jsx";
 import "./index.css";
+import { isPrivatePath } from "./utils/privatePaths";
 import { SITE_CONTENT_DEFAULTS, SEO_PAGE_BY_PATH, STATIC_PAGE_SEO } from "./content/siteContent";
 
 // Same provider tree main.jsx/App.jsx used to set up around
@@ -74,6 +77,9 @@ export async function loader({ request }) {
       // /chairs); the server only returns pages that exist.
       footerCities: links.cities || [],
       footerServicePaths: Object.fromEntries((links.services || []).map((s) => [s.name, s.path])),
+      // Services with no live listings: their pages answer 404, so the footer
+      // names them without a link.
+      footerEmptyServices: (links.services || []).filter((s) => s.listingCount === 0).map((s) => s.name),
       siteContent,
     };
   } catch {
@@ -100,15 +106,14 @@ export function shouldRevalidate({ formMethod, defaultShouldRevalidate }) {
 export function meta({ location, data }) {
   // Static pages (home, about, contact) take their title/description from
   // Site content; everything else uses the site-wide default.
-  // /help shows the Help Centre, so it points search engines there.
-  const path = location?.pathname === "/help" ? "/help-center" : location?.pathname || "/";
+  const path = location?.pathname || "/";
   const page = SEO_PAGE_BY_PATH[path] || "home";
   const text = (key) => data?.siteContent?.[key] ?? SITE_CONTENT_DEFAULTS[key];
   const [title, description] = STATIC_PAGE_SEO[path] || [text(`seo.${page}.title`), text(`seo.${page}.description`)];
   return [
     { title },
     { name: "description", content: description },
-    { name: "robots", content: "index, follow" },
+    { name: "robots", content: isPrivatePath(path) ? "noindex, follow" : "index, follow" },
     // Default canonical for the homepage and static pages that have no meta of
     // their own. Pages with their own meta export set their own canonical.
     { tagName: "link", rel: "canonical", href: `https://www.vencome.com${path}` },
@@ -156,12 +161,8 @@ export function Layout({ children }) {
     <html lang="en">
       <head>
         <meta charSet="utf-8" />
-        {import.meta.env.VITE_GA_MEASUREMENT_ID ? (
-          <script
-            dangerouslySetInnerHTML={{
-              __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${import.meta.env.VITE_GA_MEASUREMENT_ID}');(function(){var l=false;function go(){if(l)return;l=true;var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=${import.meta.env.VITE_GA_MEASUREMENT_ID}';document.head.appendChild(s);}function idle(){if('requestIdleCallback' in window){requestIdleCallback(go,{timeout:4000});}else{setTimeout(go,3000);}}['pointerdown','keydown','touchstart','scroll'].forEach(function(e){window.addEventListener(e,go,{once:true,passive:true});});if(document.readyState==='complete'){idle();}else{window.addEventListener('load',function(){setTimeout(idle,1500);});}})();`,
-            }}
-          />
+        {import.meta.env.VITE_BING_SITE_VERIFICATION ? (
+          <meta name="msvalidate.01" content={import.meta.env.VITE_BING_SITE_VERIFICATION} />
         ) : null}
         {/* Tried Tidio here in place of the custom SupportChatWidget, but its
             widget script (code.tidio.co/...) now returns 403 Forbidden --
@@ -223,6 +224,9 @@ function useVisitorTracking() {
 
 export default function Root() {
   useVisitorTracking();
+  // Microsoft Clarity reads the mask when an element first appears, so the key
+  // builds a new wrapper when a visitor moves into or out of their account.
+  const isPrivate = isPrivatePath(useLocation().pathname);
   return (
     <ChatProvider>
       <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}>
@@ -233,9 +237,17 @@ export default function Root() {
                 <QueryClientProvider client={queryClient}>
                   <ToastContainer position="top-right" autoClose={4000} />
                   <NavigationProgress />
-                  <Outlet />
-                  <SupportChatWidget />
+                  <div className="contents" data-clarity-mask="true">
+                    <SupportAccessBanner />
+                  </div>
+                  <div key={isPrivate ? "private" : "public"} className="contents" data-clarity-mask={isPrivate ? "true" : undefined}>
+                    <Outlet />
+                  </div>
+                  <div className="contents" data-clarity-mask="true">
+                    <SupportChatWidget />
+                  </div>
                   <CookieConsentBanner />
+                  <SiteAnalytics />
                 </QueryClientProvider>
               </CurrencyProvider>
             </TranslationProvider>

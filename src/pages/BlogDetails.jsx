@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { useParams, Link, useLoaderData } from "react-router-dom";
+import { data } from "react-router";
 import { edgeCached } from "../utils/edgeCache";
+import { fetchForPage, UNAVAILABLE } from "../utils/fetchForPage";
 import { optimizedImageUrl } from "../utils/responsiveImage";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
@@ -12,10 +14,12 @@ const commentAuthorName = (user) =>
   user?.displayName || [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "VenCome User";
 
 export async function loader({ params }) {
-  const res = await fetch(`${import.meta.env.VITE_API_URL}/blog/${params.slug}`);
-  if (!res.ok) return { blog: null };
-  const data = await res.json();
-  return edgeCached({ blog: data.blog || null });
+  const { body, unavailable } = await fetchForPage(
+    `${import.meta.env.VITE_API_URL}/blog/${encodeURIComponent(params.slug)}`
+  );
+  if (unavailable) return data({ blog: null, unavailable: true }, UNAVAILABLE);
+  if (!body?.blog) return data({ blog: null }, { status: 404 });
+  return edgeCached({ blog: body.blog });
 }
 
 // Pass the loader's headers through so edgeCached() responses carry their
@@ -26,7 +30,7 @@ export function headers({ loaderHeaders }) {
 
 export function meta({ data }) {
   const b = data?.blog;
-  if (!b?.title) return [{ title: "Blog not found | VenCome" }];
+  if (!b?.title) return [{ title: data?.unavailable ? "VenCome Blog" : "Blog not found | VenCome" }, { name: "robots", content: "noindex" }];
 
   const title = `${b.seoTitle || b.title} | VenCome Blog`;
   const description = b.seoDescription || b.excerpt || "";
@@ -51,8 +55,9 @@ export default function BlogDetails() {
   const { user } = useAuth();
   const loaderData = useLoaderData();
   const [blog, setBlog] = useState(loaderData?.blog || null);
-  const [loading, setLoading] = useState(!loaderData);
-  const [notFound, setNotFound] = useState(loaderData ? !loaderData.blog : false);
+  // After a failed API call the browser tries once more before giving up.
+  const [loading, setLoading] = useState(!loaderData || Boolean(loaderData.unavailable));
+  const [notFound, setNotFound] = useState(loaderData ? !loaderData.blog && !loaderData.unavailable : false);
   const [recentBlogs, setRecentBlogs] = useState([]);
   const [copied, setCopied] = useState(false);
   const [comments, setComments] = useState([]);
