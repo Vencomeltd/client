@@ -754,6 +754,8 @@ export default function Navbar({ activeTab: activeTabProp, onTabChange }) {
     <>
       <motion.nav
         ref={navRef}
+        // Shows the visitor's name and messages: hide it from Microsoft Clarity.
+        data-clarity-mask="true"
         style={{
           background: navBg,
           boxShadow: navShadow,

@@ -1,6 +1,6 @@
 import { getSessionId } from "./utils/siteEvents";
 import { useEffect } from "react";
-import { Meta, Links, Scripts, Outlet, ScrollRestoration, redirect } from "react-router";
+import { Meta, Links, Scripts, Outlet, ScrollRestoration, redirect, useLocation } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -12,6 +12,8 @@ import { TranslationProvider } from "./context/TranslationContext.jsx";
 import { CurrencyProvider } from "./context/CurrencyContext.jsx";
 import SupportChatWidget from "./components/SupportChatWidget.jsx";
 import NavigationProgress from "./components/NavigationProgress.jsx";
+import CookieConsentBanner from "./components/CookieConsentBanner.jsx";
+import SiteAnalytics from "./components/SiteAnalytics.jsx";
 import SupportAccessBanner from "./components/SupportAccessBanner.jsx";
 import "./index.css";
 import { isPrivatePath } from "./utils/privatePaths";
@@ -159,12 +161,8 @@ export function Layout({ children }) {
     <html lang="en">
       <head>
         <meta charSet="utf-8" />
-        {import.meta.env.VITE_GA_MEASUREMENT_ID ? (
-          <script
-            dangerouslySetInnerHTML={{
-              __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${import.meta.env.VITE_GA_MEASUREMENT_ID}');(function(){var l=false;function go(){if(l)return;l=true;var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=${import.meta.env.VITE_GA_MEASUREMENT_ID}';document.head.appendChild(s);}function idle(){if('requestIdleCallback' in window){requestIdleCallback(go,{timeout:4000});}else{setTimeout(go,3000);}}['pointerdown','keydown','touchstart','scroll'].forEach(function(e){window.addEventListener(e,go,{once:true,passive:true});});if(document.readyState==='complete'){idle();}else{window.addEventListener('load',function(){setTimeout(idle,1500);});}})();`,
-            }}
-          />
+        {import.meta.env.VITE_BING_SITE_VERIFICATION ? (
+          <meta name="msvalidate.01" content={import.meta.env.VITE_BING_SITE_VERIFICATION} />
         ) : null}
         {/* Tried Tidio here in place of the custom SupportChatWidget, but its
             widget script (code.tidio.co/...) now returns 403 Forbidden --
@@ -226,6 +224,9 @@ function useVisitorTracking() {
 
 export default function Root() {
   useVisitorTracking();
+  // Microsoft Clarity reads the mask when an element first appears, so the key
+  // builds a new wrapper when a visitor moves into or out of their account.
+  const isPrivate = isPrivatePath(useLocation().pathname);
   return (
     <ChatProvider>
       <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}>
@@ -236,9 +237,17 @@ export default function Root() {
                 <QueryClientProvider client={queryClient}>
                   <ToastContainer position="top-right" autoClose={4000} />
                   <NavigationProgress />
-                  <SupportAccessBanner />
-                  <Outlet />
-                  <SupportChatWidget />
+                  <div className="contents" data-clarity-mask="true">
+                    <SupportAccessBanner />
+                  </div>
+                  <div key={isPrivate ? "private" : "public"} className="contents" data-clarity-mask={isPrivate ? "true" : undefined}>
+                    <Outlet />
+                  </div>
+                  <div className="contents" data-clarity-mask="true">
+                    <SupportChatWidget />
+                  </div>
+                  <CookieConsentBanner />
+                  <SiteAnalytics />
                 </QueryClientProvider>
               </CurrencyProvider>
             </TranslationProvider>
