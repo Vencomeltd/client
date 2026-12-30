@@ -1,4 +1,5 @@
 import { getSessionId } from "./utils/siteEvents";
+import { getConsent, onConsentChange } from "./utils/cookieConsent";
 import { useEffect } from "react";
 import { Meta, Links, Scripts, Outlet, ScrollRestoration, redirect, useLocation } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -200,25 +201,28 @@ export function Layout({ children }) {
 // Fires once per browser session (sessionStorage-deduped, not localStorage --
 // a returning visitor days later is a new "how did they find us" signal, not
 // the same one) so the admin visitor-analytics panel has real country/
-// referrer data without needing GA4 API access.
+// referrer data without needing GA4 API access. Only sent once the visitor
+// accepts cookies, with the page they first landed on.
 function useVisitorTracking() {
   useEffect(() => {
-    try {
-      if (sessionStorage.getItem("vencome_visit_tracked")) return;
-      sessionStorage.setItem("vencome_visit_tracked", "1");
-      const sessionId = getSessionId();
-      fetch(`${import.meta.env.VITE_API_URL}/track-visit`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sessionId,
-          referrer: document.referrer || "",
-          landingPage: window.location.pathname,
-        }),
-      }).catch(() => {});
-    } catch {
-      // Tracking must never break the app.
-    }
+    const landingPage = window.location.pathname;
+    const send = () => {
+      try {
+        if (getConsent() !== "accepted") return;
+        if (sessionStorage.getItem("vencome_visit_tracked")) return;
+        sessionStorage.setItem("vencome_visit_tracked", "1");
+        const sessionId = getSessionId();
+        fetch(`${import.meta.env.VITE_API_URL}/track-visit`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId, referrer: document.referrer || "", landingPage }),
+        }).catch(() => {});
+      } catch {
+        // Tracking must never break the app.
+      }
+    };
+    send();
+    return onConsentChange(send);
   }, []);
 }
 
