@@ -40,7 +40,7 @@ import { apiFetch as apiFetchJson } from "../utils/api";
 import { trackEvent } from "../utils/analytics";
 import PlatformReviewModal from "../components/PlatformReviewModal";
 import { minBookingHoursOf, rangeShorterThanMinimum } from "../utils/minBookingHours";
-import { calculateDailyPriceWithBreakdown, calculateHourlyPriceWithBreakdown, getLowestWeeklyRate } from "../utils/dayPricing";
+import { baseHourlyRate, calculateDailyPriceWithBreakdown, calculateHourlyPriceWithBreakdown, getLowestWeeklyRate, lowestHourlyRate } from "../utils/dayPricing";
 import { getResponsiveImageProps, optimizedImageUrl } from "../utils/responsiveImage";
 import { addExtras, quote as quotePrice } from "../utils/vatPricing";
 import {
@@ -56,9 +56,10 @@ import useSiteText from "../hooks/useSiteText";
 import { BuildingSummary, BuildingUnitsSection } from "../components/BuildingUnits";
 import MembershipOffer from "../components/MembershipOffer";
 import { fromPrice, isBuilding, unitAvailability as roomAvailability, unitsAvailableText } from "../utils/buildingListing";
-import { halfDaySlots } from "../utils/halfDay";
+import { flexibleHours, halfDaySlots } from "../utils/halfDay";
 import { trackSite } from "../utils/siteEvents";
 import HalfDayPicker from "../components/HalfDayPicker";
+import ActivityPicker from "../components/ActivityPicker";
 import ListingAtAGlance from "../components/ListingAtAGlance";
 import { loadRelated } from "../utils/relatedListings";
 import { listingSummary } from "../utils/listingSummary";
@@ -601,7 +602,11 @@ const formatDayBreakdown = (breakdown) =>
 const hasRateVariance = (breakdown) =>
   breakdown.length > 1 && breakdown.some((b) => b.rate !== breakdown[0].rate);
 
-const getBookingMetrics = (tier, selectedDays, checkIn, checkOut, selectedStartDate, customDayPricing) => {
+// The listing's usual daily rate. `tier.price` is the cheapest day ("From £X"),
+// so it can't be the base when some days cost less than usual.
+const dailyBaseRate = (pricing, fallback) => Number(pricing?.daily) || Number(pricing?.weekdayPrice) || fallback;
+
+const getBookingMetrics = (tier, selectedDays, checkIn, checkOut, selectedStartDate, pricing, activity) => {
   if (!tier) {
     return { units: 0, label: "", breakdown: "", subtotal: 0 };
   }
@@ -614,7 +619,7 @@ const getBookingMetrics = (tier, selectedDays, checkIn, checkOut, selectedStartD
     if (diffMs <= 0) return { units: 0, label: "", breakdown: "", subtotal: 0 };
     const hours = Math.max(1, diffMs / (1000 * 60 * 60));
     const roundedHours = Math.round(hours * 10) / 10;
-    const { totalPrice: subtotal } = calculateHourlyPriceWithBreakdown(start, roundedHours, tier.price, customDayPricing);
+    const { totalPrice: subtotal } = calculateHourlyPriceWithBreakdown(start, roundedHours, pricing, activity);
     return {
       units: roundedHours,
       label: `${roundedHours} hour${roundedHours !== 1 ? "s" : ""}`,
@@ -625,7 +630,10 @@ const getBookingMetrics = (tier, selectedDays, checkIn, checkOut, selectedStartD
 
   if (tier.unit === "halfday") {
     if (!checkIn || !checkOut) return { units: 0, label: "", breakdown: "", subtotal: 0 };
-    return { units: 1, label: "1 half day", breakdown: formatBreakdown(1, "half day", tier.price, tier.price), subtotal: tier.price };
+    const hours = flexibleHours(pricing);
+    const word = hours ? `${hours}-hour block` : "half day";
+    const breakdown = hours ? `${word}: £${tier.price.toLocaleString()}` : formatBreakdown(1, word, tier.price, tier.price);
+    return { units: 1, label: `1 ${word}`, breakdown, subtotal: tier.price };
   }
 
   if (!selectedDays) return { units: 0, label: "", breakdown: "", subtotal: 0 };
@@ -641,8 +649,8 @@ const getBookingMetrics = (tier, selectedDays, checkIn, checkOut, selectedStartD
     const { totalPrice: subtotal, breakdown: dayBreakdown } = calculateDailyPriceWithBreakdown(
       selectedStartDate,
       selectedDays,
-      tier.price,
-      customDayPricing
+      dailyBaseRate(pricing, tier.price),
+      pricing?.customDayPricing
     );
     return {
       units: selectedDays,
@@ -938,10 +946,14 @@ export default function PropertyDetails() {
   const bookingSidebarRef = useRef(null);
   const calendarRef = useRef(null);
   const propertyView = useMemo(() => normalizePropertyData(property), [property]);
+  // What the guest is booking for, when the host prices activities differently.
+  const [activity, setActivity] = useState("");
+  const blockHours = flexibleHours(property?.pricing);
+  const hasHalfDay = blockHours > 0 || halfDaySlots(property?.pricing).length > 0;
   const enabledPricingOptions = property
     ? ["hourly", "halfDay", "daily", "weekly", "monthly", "annual"]
         .map((key) => {
-          if (key === "halfDay" && !halfDaySlots(property.pricing).length) return null;
+          if (key === "halfDay" && !hasHalfDay) return null;
           let price = null;
 
           const val = property.pricing?.[key];
@@ -968,7 +980,7 @@ export default function PropertyDetails() {
             key,
             label: {
               hourly: "Per Hour",
-              halfDay: "Half Day",
+              halfDay: blockHours ? `${blockHours} Hours` : "Half Day",
               daily: "Per Day",
               weekly: "Per Week",
               monthly: "Per Month",
@@ -977,7 +989,7 @@ export default function PropertyDetails() {
             price,
             unit: {
               hourly: "/hr",
-              halfDay: "/half day",
+              halfDay: blockHours ? `/${blockHours} hours` : "/half day",
               daily: "/day",
               weekly: "/week",
               monthly: "/month",
@@ -994,10 +1006,11 @@ export default function PropertyDetails() {
 
     // hourly/daily can have day-of-week overrides -- show the cheapest
     // possible rate across the week rather than implying a flat price.
-    const adjust = (base) =>
-      (key === "hourly" || key === "daily") && base
-        ? getLowestWeeklyRate(base, pricing.customDayPricing)
-        : base;
+    const adjust = (base) => {
+      if (!base) return base;
+      if (key === "hourly") return lowestHourlyRate(pricing) || base;
+      return key === "daily" ? getLowestWeeklyRate(base, pricing.customDayPricing) : base;
+    };
 
     const val = pricing[key];
     if (typeof val === "object" && val !== null) {
@@ -1024,9 +1037,9 @@ export default function PropertyDetails() {
         },
         {
           unit: "halfday",
-          price: halfDaySlots(property?.pricing).length ? getPriceForDisplay("halfDay") : null,
-          label: "Half Day",
-          min: "Morning or afternoon",
+          price: hasHalfDay ? getPriceForDisplay("halfDay") : null,
+          label: blockHours ? `${blockHours} Hours` : "Half Day",
+          min: blockHours ? "Start at any time" : "Morning or afternoon",
         },
         {
           unit: "day",
@@ -1429,9 +1442,10 @@ export default function PropertyDetails() {
         checkIn,
         checkOut,
         selectedStartDate,
-        property?.pricing?.customDayPricing
+        property?.pricing,
+        activity
       ),
-    [selectedTier, selectedDays, checkIn, checkOut, selectedStartDate, property?.pricing?.customDayPricing]
+    [selectedTier, selectedDays, checkIn, checkOut, selectedStartDate, property?.pricing, activity]
   );
 
   // Recurring: every date the guest will book, each priced the way the
@@ -1439,6 +1453,7 @@ export default function PropertyDetails() {
   const recurringPreview = useMemo(() => {
     if (bookingMode !== "recurring" || !selectedTier) return null;
     const customDayPricing = property?.pricing?.customDayPricing;
+    const dailyBase = dailyBaseRate(property?.pricing, selectedTier.price);
     const openDays = property?.availability?.openDays || [];
     // The start date is always booked, so it has to be a day the space is open.
     if (recurringConfig.startDate && !isOpenDay(recurringConfig.startDate, openDays)) {
@@ -1455,9 +1470,9 @@ export default function PropertyDetails() {
       let price = selectedTier.price;
       if (selectedTier.unit === "hour") {
         const hours = Math.round(((range.checkOut - range.checkIn) / (1000 * 60 * 60)) * 10) / 10;
-        price = calculateHourlyPriceWithBreakdown(range.checkIn, hours, selectedTier.price, customDayPricing).totalPrice;
+        price = calculateHourlyPriceWithBreakdown(range.checkIn, hours, property?.pricing, activity).totalPrice;
       } else if (selectedTier.unit === "day") {
-        price = calculateDailyPriceWithBreakdown(range.checkIn, 1, selectedTier.price, customDayPricing).totalPrice;
+        price = calculateDailyPriceWithBreakdown(range.checkIn, 1, dailyBase, customDayPricing).totalPrice;
       }
       // Same pricing function the server uses: utilities + VAT on the core.
       const q = quotePrice({
@@ -1473,7 +1488,7 @@ export default function PropertyDetails() {
     // Hourly listings without opening hours are booked for standard hours.
     const standardHours = items.some((item) => item.hours === STANDARD_HOURS);
     return { items, total, totals, unit: selectedTier.unit, standardHours };
-  }, [bookingMode, selectedTier, recurringConfig, property?.pricing?.customDayPricing, property?.pricing?.vat, property?.availability]);
+  }, [bookingMode, selectedTier, recurringConfig, property?.pricing, property?.availability, activity]);
 
   // The booking panel's total: utilities + VAT on the core (same function the
   // server prices the booking with).
@@ -1814,6 +1829,7 @@ export default function PropertyDetails() {
             dates: ranges,
             guests,
             pricingUnit: selectedTier?.unit,
+            ...(selectedTier?.unit === "hour" && activity && { activity }),
             agreedToTerms: Boolean(property?.listingTerms?.trim()),
             // Lets the server re-check the dates against the same pattern.
             ...(bookingMode === "recurring" && {
@@ -1843,6 +1859,9 @@ export default function PropertyDetails() {
       formData.append("extras", JSON.stringify(chosenAddOns));
       if (selectedTier?.unit) {
         formData.append("pricingUnit", selectedTier.unit);
+      }
+      if (selectedTier?.unit === "hour" && activity) {
+        formData.append("activity", activity);
       }
       // Only reachable once the customer has ticked the agreement
       // checkbox in the terms gate (or the listing has no terms to
@@ -2235,6 +2254,8 @@ export default function PropertyDetails() {
                 recurringConfig={recurringConfig}
                 onRecurringConfigChange={setRecurringConfig}
                 recurringPreview={recurringPreview}
+                activity={activity}
+                onActivityChange={setActivity}
                 guests={guests}
                 onGuestsChange={setGuests}
                 chosenAddOns={chosenAddOns}
@@ -4224,6 +4245,8 @@ function BookingSidebar({
   recurringConfig,
   onRecurringConfigChange,
   recurringPreview,
+  activity,
+  onActivityChange,
   guests,
   onGuestsChange,
   chosenAddOns,
@@ -4255,10 +4278,18 @@ function BookingSidebar({
   const selectedOption = enabledPricingOptions.find(
     (option) => option.key === selectedDurationType
   );
+  // Hourly shows the usual rate for the chosen activity, not the cheapest one.
+  const shownRate = selectedOption?.key === "hourly"
+    ? baseHourlyRate(property?.pricing, activity) || selectedOption.price
+    : selectedOption?.price;
   const selectedPriceQuote = selectedOption ? quotePrice({
-    corePence: Math.round(selectedOption.price * 100),
+    corePence: Math.round(shownRate * 100),
     tax: property?.pricing?.vat?.[selectedOption.key],
   }) : null;
+  const hourlyDisplayRate = (rate) => {
+    const q = quotePrice({ corePence: Math.round(rate * 100), tax: property?.pricing?.vat?.hourly });
+    return `£${(q.totalPence / 100).toLocaleString("en-GB", { minimumFractionDigits: q.totalPence % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+  };
   // Recurring needs a start date (and times, for hourly) before it can book.
   const recurringIncomplete = bookingMode === "recurring" && !recurringPreview?.items.length;
   // Repeat days on offer: only days the space is open.
@@ -4340,6 +4371,9 @@ function BookingSidebar({
               Minimum {minBookingHoursOf(property)} hour{minBookingHoursOf(property) === 1 ? "" : "s"}
             </p>
           )}
+          {selectedDurationType === "hourly" && (
+            <ActivityPicker pricing={property?.pricing} activity={activity} onChange={onActivityChange} show={hourlyDisplayRate} />
+          )}
         </div>
       )}
 
@@ -4351,6 +4385,8 @@ function BookingSidebar({
       {selectedDurationType === "halfDay" ? (
         <HalfDayPicker
           slots={halfDaySlots(property?.pricing)}
+          flexHours={flexibleHours(property?.pricing)}
+          availability={property?.availability}
           taken={takenRanges}
           openDays={property?.availability?.openDays}
           checkIn={checkIn}

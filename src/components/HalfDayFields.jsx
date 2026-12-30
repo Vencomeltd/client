@@ -1,4 +1,4 @@
-import { SLOT_DEFAULTS } from "../utils/halfDay";
+import { DEFAULT_LENGTH, SLOT_DEFAULTS } from "../utils/halfDay";
 
 // The optional half-day price under "Per Day" in the listing forms.
 // `value` is the daily option's halfDay state: { enabled, price, amStart, ... }.
@@ -23,6 +23,22 @@ export default function HalfDayFields({ value, onChange }) {
             Half-day price £
             <input type="number" min="0" value={half.price || ""} onChange={(e) => set({ price: e.target.value })} placeholder="0" style={{ ...input, width: 110 }} />
           </label>
+          {[
+            ["slots", "Set times: a morning or an afternoon"],
+            ["flexible", "Any start time: the guest picks when it begins"],
+          ].map(([mode, text]) => (
+            <label key={mode} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+              <input type="radio" checked={(half.mode || "slots") === mode} onChange={() => set({ mode })} />
+              {text}
+            </label>
+          ))}
+          {half.mode === "flexible" ? (
+            <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              Length
+              <input type="number" min="1" max="12" step="1" value={half.length ?? DEFAULT_LENGTH} onChange={(e) => set({ length: e.target.value })} onWheel={(e) => e.target.blur()} style={{ ...input, width: 70 }} />
+              hours, within your opening hours
+            </label>
+          ) : (<>
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
             <span style={{ width: 80 }}>Morning</span>
             {time("amStart", "Morning start")} to {time("amEnd", "Morning end")}
@@ -31,6 +47,7 @@ export default function HalfDayFields({ value, onChange }) {
             <span style={{ width: 80 }}>Afternoon</span>
             {time("pmStart", "Afternoon start")} to {time("pmEnd", "Afternoon end")}
           </div>
+          </>)}
           <p style={{ margin: 0, fontSize: 13, color: "#6B7280" }}>
             UK time. VAT follows your Per Day setting; include any utilities in the price.
           </p>

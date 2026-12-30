@@ -2,11 +2,19 @@
 // flat price (pricing.halfDay, ex VAT). The server only accepts these slots.
 import { vatPayload } from "./vatForm";
 
+// Or, with pricing.halfDayMode "flexible", any start time for halfDayLength hours.
+export const DEFAULT_LENGTH = 4;
 export const SLOT_DEFAULTS = { amStart: "09:00", amEnd: "13:00", pmStart: "13:00", pmEnd: "18:00" };
 
-// The slots a listing offers (none without a half-day and a daily price).
+const offersHalfDay = (pricing) => Number(pricing?.halfDay) > 0 && Number(pricing.daily || pricing.weekdayPrice) > 0;
+
+// How many hours a flexible half day lasts, or 0 when the listing has none.
+export const flexibleHours = (pricing) =>
+  offersHalfDay(pricing) && pricing.halfDayMode === "flexible" ? Number(pricing.halfDayLength) || DEFAULT_LENGTH : 0;
+
+// The fixed slots a listing offers (none without a half-day and a daily price).
 export function halfDaySlots(pricing) {
-  if (!(Number(pricing?.halfDay) > 0) || !(Number(pricing.daily || pricing.weekdayPrice) > 0)) return [];
+  if (!offersHalfDay(pricing) || flexibleHours(pricing)) return [];
   const hours = pricing.halfDayHours || {};
   return [
     { key: "am", label: "Morning", start: hours.amStart, end: hours.amEnd },
@@ -27,6 +35,10 @@ export function halfDayProblem(daily) {
   const half = daily?.halfDay;
   if (!daily?.enabled || !half?.enabled) return "";
   if (!(Number(half.price) > 0)) return "Enter a half-day price, or untick Half day.";
+  if (half.mode === "flexible") {
+    const length = Number(half.length ?? DEFAULT_LENGTH);
+    return Number.isInteger(length) && length >= 1 && length <= 12 ? "" : "A flexible half day must be a whole number of hours from 1 to 12.";
+  }
   const hours = { ...SLOT_DEFAULTS, ...half };
   if (!(hours.amStart < hours.amEnd) || !(hours.pmStart < hours.pmEnd)) {
     return "Each half-day slot needs an end time after its start time.";
@@ -42,6 +54,8 @@ export function addHalfDay(flatPricing, daily) {
   const { amStart, amEnd, pmStart, pmEnd } = { ...SLOT_DEFAULTS, ...half };
   flatPricing.halfDay = parseFloat(half.price);
   flatPricing.halfDayHours = { amStart, amEnd, pmStart, pmEnd };
+  flatPricing.halfDayMode = half.mode === "flexible" ? "flexible" : "slots";
+  if (half.mode === "flexible") flatPricing.halfDayLength = Number(half.length ?? DEFAULT_LENGTH);
   const vat = vatPayload({ price: half.price, vatStatus: daily.vatStatus, vatRate: daily.vatRate });
   if (vat) flatPricing.vat = { ...flatPricing.vat, halfDay: vat };
 }
@@ -50,5 +64,6 @@ export function addHalfDay(flatPricing, daily) {
 export function halfDayFormState(pricing) {
   if (!(Number(pricing?.halfDay) > 0)) return undefined;
   const entered = pricing.vat?.halfDay?.enteredPence;
-  return { enabled: true, price: String(entered ? entered / 100 : pricing.halfDay), ...SLOT_DEFAULTS, ...pricing.halfDayHours };
+  const flexible = pricing.halfDayMode === "flexible";
+  return { enabled: true, price: String(entered ? entered / 100 : pricing.halfDay), ...(flexible && { mode: "flexible", length: pricing.halfDayLength }), ...SLOT_DEFAULTS, ...pricing.halfDayHours };
 }

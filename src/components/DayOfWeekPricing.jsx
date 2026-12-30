@@ -1,5 +1,3 @@
-import { useState } from "react";
-
 const DAYS = [
   { day: 0, label: "Sunday" },
   { day: 1, label: "Monday" },
@@ -16,9 +14,8 @@ const WEEKEND_DAYS = [0, 6]; // Saturday + Sunday
 // { hourly: {enabled, price}, daily: {enabled, price}, ... } pricing shape).
 // EditPropertyModal.jsx uses a different, older pricing shape entirely and
 // has its own separate implementation of this same idea.
-export default function DayOfWeekPricing({ enabled, customDayPricing, onChange }) {
-  const [quickSetValue, setQuickSetValue] = useState("");
-
+// `unit` ("hour" or "day") only changes the wording.
+export default function DayOfWeekPricing({ enabled, customDayPricing, onChange, unit = "day" }) {
   const rateFor = (day) => customDayPricing.find((d) => d.day === day)?.rate ?? "";
 
   const setRate = (day, value) => {
@@ -30,23 +27,25 @@ export default function DayOfWeekPricing({ enabled, customDayPricing, onChange }
     onChange({ customDayPricing: next });
   };
 
-  const applyQuickSetWeekend = () => {
-    const rate = Number(quickSetValue);
-    if (!quickSetValue || isNaN(rate) || rate < 0) return;
+  // The weekend box fills Saturday and Sunday as you type; it's blank when
+  // the two differ.
+  const weekendRate = rateFor(0) === rateFor(6) ? rateFor(6) : "";
+  const setWeekend = (value) => {
+    const rate = Number(value);
     const next = customDayPricing.filter((d) => !WEEKEND_DAYS.includes(d.day));
-    WEEKEND_DAYS.forEach((day) => next.push({ day, rate }));
+    if (value !== "" && !isNaN(rate) && rate >= 0) WEEKEND_DAYS.forEach((day) => next.push({ day, rate }));
     onChange({ customDayPricing: next });
   };
 
   return (
-    <div style={{ marginTop: "24px", border: "1.5px solid #E5E7EB", borderRadius: "12px", padding: "20px" }}>
+    <div style={{ marginTop: unit === "hour" ? "12px" : "24px", border: "1.5px solid #E5E7EB", borderRadius: "12px", padding: "20px" }}>
       <div
         style={{ display: "flex", alignItems: "center", justifyContent: "space-between", cursor: "pointer" }}
         onClick={() => onChange({ customDayPricingEnabled: !enabled })}
       >
         <div>
           <p style={{ fontWeight: "700", color: "#0A1628", fontSize: "15px", margin: 0 }}>
-            Charge different prices for different days
+            {unit === "hour" ? "Different hourly price at weekends or on certain days" : "Different daily price at weekends or on certain days"}
           </p>
           <p style={{ color: "#6B7280", fontSize: "13px", margin: "2px 0 0" }}>
             e.g. a higher rate for Friday/Saturday/Sunday than a weekday
@@ -80,31 +79,22 @@ export default function DayOfWeekPricing({ enabled, customDayPricing, onChange }
 
       {enabled && (
         <div style={{ marginTop: "20px" }} onClick={(e) => e.stopPropagation()}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
-            <span style={{ fontSize: "13px", color: "#6B7280" }}>Quick-set weekend (Sat + Sun) rate:</span>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
+            <span style={{ fontSize: "13px", color: "#6B7280" }}>Weekend (Sat + Sun) price per {unit}:</span>
             <span style={{ fontSize: "15px", fontWeight: "700", color: "#0A1628" }}>£</span>
             <input
               type="number"
               min="0"
-              placeholder="e.g. 180"
-              value={quickSetValue}
-              onChange={(e) => setQuickSetValue(e.target.value)}
+              placeholder={unit === "hour" ? "e.g. 45" : "e.g. 180"}
+              aria-label={`Weekend price per ${unit}`}
+              value={weekendRate}
+              onChange={(e) => setWeekend(e.target.value)}
+              onWheel={(e) => e.target.blur()}
               style={{
                 width: "100px", padding: "8px 10px", borderRadius: "8px",
                 border: "1.5px solid #E5E7EB", fontSize: "14px", outline: "none",
               }}
             />
-            <button
-              type="button"
-              onClick={applyQuickSetWeekend}
-              style={{
-                padding: "8px 14px", borderRadius: "8px", border: "none",
-                background: "#0A1628", color: "#fff", fontSize: "13px",
-                fontWeight: "600", cursor: "pointer",
-              }}
-            >
-              Apply
-            </button>
           </div>
 
           {DAYS.map(({ day, label }) => (
@@ -122,6 +112,8 @@ export default function DayOfWeekPricing({ enabled, customDayPricing, onChange }
                   type="number"
                   min="0"
                   placeholder="Base rate"
+                  aria-label={`${label} price per ${unit}`}
+                  onWheel={(e) => e.target.blur()}
                   value={rateFor(day)}
                   onChange={(e) => setRate(day, e.target.value)}
                   style={{
@@ -134,7 +126,7 @@ export default function DayOfWeekPricing({ enabled, customDayPricing, onChange }
             </div>
           ))}
           <p style={{ fontSize: "12px", color: "#9CA3AF", marginTop: "10px", marginBottom: 0 }}>
-            Leave a day blank to use the base rate above.
+            Leave a day blank to use your normal price. VAT follows your Per {unit === "hour" ? "Hour" : "Day"} setting.
           </p>
         </div>
       )}

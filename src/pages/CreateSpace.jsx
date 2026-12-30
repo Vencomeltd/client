@@ -32,6 +32,8 @@ import { vatPayload, minimumTermPayload } from "../utils/vatForm";
 import { addHalfDay, halfDayProblem } from "../utils/halfDay";
 import ExtraVatFields from "../components/ExtraVatFields";
 import HalfDayFields from "../components/HalfDayFields";
+import HourlyRateFields from "../components/HourlyRateFields";
+import { addSpecialRates, legacyDraftRates, specialRatesProblem } from "../utils/specialRates";
 import { minBookingHoursPayload } from "../utils/minBookingHours";
 import DraftMembership from "../components/DraftMembership";
 import { BUILDING_SKIPPED_FIELDS, ROOM_SKIPPED_FIELDS, roomFeaturesProblem, roomUnitDetails } from "../utils/buildingListing";
@@ -243,11 +245,15 @@ const defaultState = {
     monthly: { enabled: false, price: "" },
     annual: { enabled: false, price: "" },
   },
-  // Optional day-of-week rate overrides for hourly/daily pricing only.
+  // Optional day-of-week rate overrides, one list for daily and one for hourly.
   // { day: 0-6 (Sun-Sat), rate: number }. Days not listed use the base
-  // hourly/daily rate above -- see customDayPricingEnabled toggle below.
+  // rate above -- see the ...Enabled toggles.
   customDayPricingEnabled: false,
   customDayPricing: [],
+  hourlyDayPricingEnabled: false,
+  hourlyDayPricing: [],
+  // Hourly prices per activity: { name, price, weekendPrice }.
+  activityRates: [],
   // Graduated/stepped WEEKLY pricing -- e.g. £80/week for the first 8
   // weeks, then £100/week after.
   graduatedWeekly: { enabled: false, thresholdWeeks: "", rateAfterThreshold: "" },
@@ -797,7 +803,7 @@ export default function CreateSpace() {
       if (!res.ok) throw new Error("Failed to load draft");
       const data = await res.json();
       const savedForm = data.draft.formData || {};
-      setForm({ ...defaultState, ...savedForm });
+      setForm({ ...defaultState, ...savedForm, ...legacyDraftRates(savedForm) });
       // Older drafts only kept the first category.
       setSelectedCategoryIds(savedForm.categoryIds || (savedForm.category ? [savedForm.category] : []));
       setSelectedSubcategoryNames(
@@ -1243,7 +1249,7 @@ export default function CreateSpace() {
     }
     setPublishIssueStep(null);
 
-    const halfProblem = halfDayProblem(form.pricing?.daily);
+    const halfProblem = halfDayProblem(form.pricing?.daily) || specialRatesProblem(form);
     if (halfProblem) {
       setError(halfProblem);
       return;
@@ -1270,9 +1276,7 @@ export default function CreateSpace() {
 
       addHalfDay(flatPricing, form.pricing?.daily);
 
-      if (form.customDayPricingEnabled && form.customDayPricing?.length > 0) {
-        flatPricing.customDayPricing = form.customDayPricing;
-      }
+      addSpecialRates(flatPricing, form);
 
       if (form.graduatedWeekly?.enabled && form.graduatedWeekly.thresholdWeeks && form.graduatedWeekly.rateAfterThreshold) {
         flatPricing.graduatedWeekly = {
@@ -3418,13 +3422,16 @@ export default function CreateSpace() {
                                 hours
                               </label>
                             )}
+                            {key === "hourly" && (
+                              <HourlyRateFields form={form} onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))} />
+                            )}
                           </div>
                         )}
                       </div>
                     ))}
                   </div>
 
-                  {(form.pricing.hourly?.enabled || form.pricing.daily?.enabled) && (
+                  {form.pricing.daily?.enabled && (
                     <DayOfWeekPricing
                       enabled={form.customDayPricingEnabled}
                       customDayPricing={form.customDayPricing}
