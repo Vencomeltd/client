@@ -479,6 +479,9 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
         payload.append("leaseFile", formData.leaseAgreement);
       } else if (typeof formData.leaseAgreement === "string" && formData.leaseAgreement) {
         payload.append("existingLeaseAgreement", formData.leaseAgreement);
+      } else if (formData.leaseRemoved) {
+        // Only after Remove: an empty value takes the lease off the listing.
+        payload.append("existingLeaseAgreement", "");
       }
 
       if (formData.video instanceof File) {
@@ -2460,7 +2463,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
               )}
               <button
                 type="button"
-                onClick={() => setFormData((prev) => ({ ...prev, leaseAgreement: null }))}
+                onClick={() => setFormData((prev) => ({ ...prev, leaseAgreement: null, leaseRemoved: true }))}
                 style={{ background: "none", border: "none", cursor: "pointer", color: "#DC2626", fontSize: "13px", fontWeight: "600" }}
               >
                 Remove
