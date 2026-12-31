@@ -15,6 +15,7 @@ import { addSpecialRates, specialRatesFormState, specialRatesProblem } from "../
 import { minBookingHoursPayload } from "../utils/minBookingHours";
 import BuildingRoomsEditor from "../components/BuildingRoomsEditor";
 import MemberDaysNotice from "../components/MemberDaysNotice";
+import { downloadPrivateFile, leaseFileName } from "../utils/privateFile";
 import { BUILDING_SKIPPED_FIELDS, ROOM_SKIPPED_FIELDS, roomFeaturesProblem, roomUnitDetails } from "../utils/buildingListing";
 
 // Price options that have VAT / utilities settings (annual has none).
@@ -2448,6 +2449,15 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
               <p style={{ fontSize: "14px", fontWeight: "600", color: "#0A1628", margin: 0 }}>
                 {formData.leaseAgreement instanceof File ? formData.leaseAgreement.name : "Lease agreement uploaded"}
               </p>
+              {typeof formData.leaseAgreement === "string" && (
+                <button
+                  type="button"
+                  onClick={() => downloadPrivateFile(`/properties/${id}/lease/file`, leaseFileName(formData.leaseAgreement)).catch((err) => alert(err.message))}
+                  style={{ background: "none", border: "none", cursor: "pointer", color: "#305CDE", fontSize: "13px", fontWeight: "600", marginLeft: "auto", marginRight: "16px" }}
+                >
+                  Download
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setFormData((prev) => ({ ...prev, leaseAgreement: null }))}

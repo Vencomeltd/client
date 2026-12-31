@@ -1,4 +1,4 @@
-import { downloadPrivateFile } from "../utils/privateFile";
+import { downloadPrivateFile, leaseFileName } from "../utils/privateFile";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import Modal from "../components/Modal";
@@ -1936,6 +1936,16 @@ function AdminEditListingModal({ listingId, onClose, onSaved, onEditListing, onO
                   />
                 </div>
               </>
+            ) : null}
+
+            {listing?.leaseAgreement ? (
+              <button
+                type="button"
+                onClick={() => downloadPrivateFile(`/properties/${propertyDbId}/lease/file`, leaseFileName(listing.leaseAgreement), true).catch((err) => setError(err.message))}
+                className="mt-3 text-[13px] font-semibold text-[#305CDE] hover:underline"
+              >
+                Download lease agreement
+              </button>
             ) : null}
 
             <div style={section}>Basic Details</div>

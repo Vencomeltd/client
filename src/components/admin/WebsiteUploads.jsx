@@ -21,7 +21,6 @@ const thumbnail = (url) => url.replace(/-w1600\.webp$/, "-w480.webp");
 // Without it, every card has a download button.
 export default function WebsiteUploads({ onPick, onToast }) {
   const picking = Boolean(onPick);
-  const Card = picking ? "button" : "a";
   const [busy, setBusy] = useState("");
   const [kind, setKind] = useState("all");
   const [query, setQuery] = useState("");
@@ -69,6 +68,10 @@ export default function WebsiteUploads({ onPick, onToast }) {
       link.click();
       setTimeout(() => URL.revokeObjectURL(href), 1000);
     } catch {
+      if (file.private) {
+        onToast?.("Couldn't download that file. Please try again.");
+        return;
+      }
       // Not stored with us (an older link) or the download failed: open it instead.
       onToast?.("Couldn't download that file, so it was opened in a new tab.");
       window.open(file.url, "_blank", "noopener,noreferrer");
@@ -119,10 +122,17 @@ export default function WebsiteUploads({ onPick, onToast }) {
         <p className="text-[13px] text-[#6B7280]">No uploads match.</p>
       ) : (
         <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-          {data.files.map((file) => (
+          {data.files.map((file) => {
+            // A private file (a lease) has no link to open, so its card downloads it.
+            const Card = picking || file.private ? "button" : "a";
+            return (
             <li key={file.url} className="relative">
               <Card
-                {...(picking ? { type: "button", onClick: () => onPick(file.url) } : { href: file.url, target: "_blank", rel: "noopener noreferrer" })}
+                {...(picking
+                  ? { type: "button", onClick: () => onPick(file.url) }
+                  : file.private
+                    ? { type: "button", onClick: () => download(file), disabled: busy === file.url }
+                    : { href: file.url, target: "_blank", rel: "noopener noreferrer" })}
                 className="block w-full overflow-hidden rounded-xl border border-[#E5E7EB] bg-white text-left hover:border-[#305CDE]"
               >
                 <span className="flex aspect-[4/3] items-center justify-center bg-[#F3F4F6] text-[#6B7280]">
@@ -162,7 +172,8 @@ export default function WebsiteUploads({ onPick, onToast }) {
                 </button>
               )}
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
 
