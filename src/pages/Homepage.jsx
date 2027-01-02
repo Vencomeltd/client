@@ -845,7 +845,7 @@ function FAQSection() {
     },
     {
       q: "Can I cancel a booking?",
-      a: "Yes. You can cancel a booking from your dashboard. Cancellation policies vary by listing — please check the specific policy on the listing page before booking."
+      a: "Yes. You can cancel a booking from your dashboard. Cancel more than 72 hours before check-in for a full refund, or 48 to 72 hours before for 50%. There is no refund less than 48 hours before check-in."
     },
     {
       q: "How do I list my space on VenCome?",
