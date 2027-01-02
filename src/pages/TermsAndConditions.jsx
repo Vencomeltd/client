@@ -290,7 +290,7 @@ export default function TermsAndConditions() {
           Terms & Conditions
         </h1>
         <p style={{ fontSize: "16px", color: "rgba(255,255,255,0.6)", maxWidth: "520px", margin: "0 auto" }}>
-          Effective Date: 9 June 2026 — Please read these terms carefully before using VenCome.
+          Effective Date: 2 January 2027 — Please read these terms carefully before using VenCome.
         </p>
       </div>
 
