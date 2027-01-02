@@ -147,7 +147,7 @@ export default function MyListings() {
       {drafts.length > 0 ? (
         <section aria-labelledby="drafts-heading" className="mb-6 rounded-[20px] border border-[#E5E7EB] bg-white px-6 py-6">
           <h3 id="drafts-heading" className="text-[16px] font-bold text-[#0A1628]">Drafts</h3>
-          <p className="mt-1 text-[13px] text-[#6B7280]">Guests can't see these yet. Finish and publish one to make it live.</p>
+          <p className="mt-1 text-[13px] text-[#6B7280]">Guests can't see these yet. Finish and publish one to make it live. Drafts not edited for 30 days are removed, and we email you first.</p>
           <ul className="mt-4 divide-y divide-[#F3F4F6]">
             {drafts.map((draft) => (
               <li key={draft._id} className="flex flex-wrap items-center gap-x-4 gap-y-3 py-4 last:pb-0">
