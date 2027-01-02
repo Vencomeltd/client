@@ -150,8 +150,8 @@ export default function Checkout() {
     const parts = series ? charged.map((item) => item.breakdown).filter(Boolean) : [booking?.pricingBreakdown].filter(Boolean);
     if (!parts.length) return null;
     const sum = (field) => parts.reduce((acc, part) => acc + (part[field] || 0), 0);
-    const result = { corePence: sum("corePence"), utilitiesPence: sum("utilitiesPence"), vatPence: sum("vatPence"), vatRatePct: parts[0].vatRatePct };
-    return result.utilitiesPence || result.vatPence ? result : null;
+    const result = { corePence: sum("corePence"), utilitiesPence: sum("utilitiesPence"), vatPence: sum("vatPence"), vatRatePct: parts[0].vatRatePct, extrasPence: sum("extrasPence"), extrasVatPence: sum("extrasVatPence") };
+    return result.utilitiesPence || result.vatPence || result.extrasPence ? result : null;
   })();
   const depositAmount = booking?.deposit?.amount || 0;
 
@@ -292,9 +292,15 @@ export default function Checkout() {
                         <span>£{(breakdown.utilitiesPence / 100).toFixed(2)}</span>
                       </div>
                     )}
+                    {breakdown?.extrasPence > 0 && (
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#6B7280", marginBottom: 8 }}>
+                        <span>Add-ons</span>
+                        <span>£{(breakdown.extrasPence / 100).toFixed(2)}</span>
+                      </div>
+                    )}
                     {breakdown?.vatPence > 0 && (
                       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#6B7280", marginBottom: 8 }}>
-                        <span>VAT at {breakdown.vatRatePct}%</span>
+                        <span>{breakdown.extrasVatPence ? "VAT" : `VAT at ${breakdown.vatRatePct}%`}</span>
                         <span>£{(breakdown.vatPence / 100).toFixed(2)}</span>
                       </div>
                     )}

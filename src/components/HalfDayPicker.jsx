@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { openWeekdays, ukTime } from "../utils/recurringDates";
-import { dayBlocks } from "../utils/openingHours";
+import { dayBlocks, joinBlocks } from "../utils/openingHours";
 import { ukISO } from "../utils/halfDay";
 
 const HALF_HOUR = 30 * 60 * 1000;
@@ -18,7 +18,7 @@ export default function HalfDayPicker({ slots, flexHours = 0, availability, take
     new Date(start) < new Date() || taken.some((t) => new Date(t.start) < new Date(end) && new Date(t.end) > new Date(start));
 
   const startTimes = () => {
-    const blocks = dayBlocks(new Date(`${date}T12:00:00Z`).getUTCDay(), availability);
+    const blocks = joinBlocks(dayBlocks(new Date(`${date}T12:00:00Z`).getUTCDay(), availability));
     const times = [];
     for (const hours of blocks.length ? blocks : [{ open: "00:00", close: "24:00" }]) {
       const close = ukTime(date, hours.close).getTime();
