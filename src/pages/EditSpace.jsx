@@ -7,6 +7,7 @@ import { COUNTRIES } from "../components/CountrySelect";
 import DepositSection, { depositPolicyPayload, depositPolicyFromListing } from "../components/DepositSection";
 import PriceTaxFields from "../components/PriceTaxFields";
 import { vatPayload, vatFormState, minimumTermPayload } from "../utils/vatForm";
+import { includedItems } from "../utils/includedItems";
 import { addHalfDay, halfDayFormState, halfDayProblem } from "../utils/halfDay";
 import ExtraVatFields from "../components/ExtraVatFields";
 import HalfDayFields from "../components/HalfDayFields";
@@ -198,7 +199,8 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
         setFormData({
           title: p.title || "",
           description: p.description || "",
-          whatsIncluded: p.whatsIncluded || "",
+          // Older listings saved their paid add-ons here too.
+          whatsIncluded: includedItems(p).join(", "),
           category: p.category?._id || p.category || "",
           categoryIds: (p.categories?.length ? p.categories : [p.category])
             .map((c) => c?._id || c)
