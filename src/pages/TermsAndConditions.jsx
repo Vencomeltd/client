@@ -30,26 +30,22 @@ const SECTIONS = [
   {
     "id": "1.5",
     "title": "Platform Cancellation Policy",
-    "content": "1.5.1 The Platform Cancellation Policy in this clause applies to Customer cancellations. It takes priority over conflicting Host cancellation or refund terms and must be disclosed before commitment and saved with confirmation. No separate Host cancellation policy is available under this version. Mandatory legal rights and refunds due to Host or Platform breach remain protected.\n\n1.5.2 For a cancellation received before the scheduled start, the following bands apply to the Cancellation Base defined in clause 1.5.3. Receipt is recorded through an available cancellation function or support@vencome.com. The calculation uses the exact time until the scheduled start, with the venue’s local time and relevant UTC offset; it is not based on midnight or rounded down to whole hours. Exactly 48 hours gives 100%, exactly 24 hours gives 50%, and exactly 23 hours gives 0%.",
+    "content": "1.5.1 The Platform Cancellation Policy in this clause applies to Customer cancellations. It takes priority over conflicting Host cancellation or refund terms and must be disclosed before commitment and saved with confirmation. No separate Host cancellation policy is available under this version. Mandatory legal rights and refunds due to Host or Platform breach remain protected.\n\n1.5.2 For a cancellation received before the scheduled start, the following bands apply to the Cancellation Base defined in clause 1.5.3. Receipt is recorded through an available cancellation function or support@vencome.com. The calculation uses the exact time until the scheduled start, with the venue’s local time and relevant UTC offset; it is not based on midnight or rounded down to whole hours. Exactly 72 hours gives 50%, and exactly 48 hours gives 50%. These bands apply to bookings made after they were published; a booking made earlier keeps the bands in force when it was made.",
     "table": [
       [
         "Cancellation received before the scheduled start",
         "Refund of Cancellation Base"
       ],
       [
-        "At least 48 hours before the scheduled start",
+        "More than 72 hours before the scheduled start",
         "100%"
       ],
       [
-        "More than 24 hours but less than 48 hours before the scheduled start",
-        "75%"
-      ],
-      [
-        "More than 23 hours and up to 24 hours before the scheduled start",
+        "From 72 hours down to 48 hours before the scheduled start",
         "50%"
       ],
       [
-        "23 hours or less before the scheduled start",
+        "Less than 48 hours before the scheduled start",
         "0%"
       ]
     ],
@@ -230,7 +226,7 @@ const SECTIONS = [
   {
     "id": "3.5",
     "title": "Long term and recurring arrangements",
-    "content": "3.5.1 A minimum commitment differs from a billing period. Paying monthly does not by itself allow monthly cancellation after commencement. Before the scheduled start, the Platform Cancellation Policy in clause 1.5 permits cancellation on the first-instalment basis and cancels later rent. After commencement, any notice, break or termination provisions must be lawful, disclosed and supported by the Marketplace; no additional Host policy may contradict the accepted Platform policy.\n\n3.5.2 Payments or sessions within one fixed-term Booking Agreement remain subject to that commitment after commencement unless lawfully ended. A new instalment is not a new initial booking start. Any supported flexible recurring arrangement must clearly identify whether each session is a separate booking or part of one commitment. There is no universal 48-hour right to cancel all future sessions after a fixed commitment has started.\n\n3.5.3 The Host must supply any appropriate lease, licence or hire agreement and complete required formalities before confirmation. The Platform does not select or approve a property contract as the Customer’s legal adviser. Residential occupation, staying beyond agreed access times or allowing unauthorised occupiers is not permitted by a booking through the Marketplace."
+    "content": "3.5.1 A minimum commitment differs from a billing period. Paying monthly does not by itself allow monthly cancellation after commencement. Before the scheduled start, the Platform Cancellation Policy in clause 1.5 permits cancellation on the first-instalment basis and cancels later rent. After commencement, any notice, break or termination provisions must be lawful, disclosed and supported by the Marketplace; no additional Host policy may contradict the accepted Platform policy.\n\n3.5.2 Payments or sessions within one fixed-term Booking Agreement remain subject to that commitment after commencement unless lawfully ended. A new instalment is not a new initial booking start. Any supported flexible recurring arrangement must clearly identify whether each session is a separate booking or part of one commitment. The cancellation bands in clause 1.5 give no universal right to cancel all future sessions after a fixed commitment has started.\n\n3.5.3 The Host must supply any appropriate lease, licence or hire agreement and complete required formalities before confirmation. The Platform does not select or approve a property contract as the Customer’s legal adviser. Residential occupation, staying beyond agreed access times or allowing unauthorised occupiers is not permitted by a booking through the Marketplace."
   },
   {
     "id": "3.6",
@@ -294,7 +290,7 @@ export default function TermsAndConditions() {
           Terms & Conditions
         </h1>
         <p style={{ fontSize: "16px", color: "rgba(255,255,255,0.6)", maxWidth: "520px", margin: "0 auto" }}>
-          Effective Date: 9 June 2026 — Please read these terms carefully before using VenCome.
+          Effective Date: 2 January 2027 — Please read these terms carefully before using VenCome.
         </p>
       </div>
 

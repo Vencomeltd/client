@@ -38,10 +38,10 @@ export default function CancellationOptions() {
       <div style={{ display: "grid", gap: "24px" }}>
         <Card title="Instant Book cancellations">
           <p style={{ margin: 0 }}>
-            If you cancel an Instant Book booking 48 hours or more before the scheduled start time, you'll receive a full refund automatically.
+            If you cancel an Instant Book booking more than 72 hours before the scheduled start time, you'll receive a full refund automatically.
           </p>
           <p style={{ margin: 0 }}>
-            Cancellations made more than 24 and less than 48 hours before the booking start time receive a 75% refund. Cancellations made more than 23 hours and up to 24 hours before the start time receive a 50% refund. Cancellations made 23 hours or less before the start time are not refundable.
+            Cancellations made from 72 hours down to 48 hours before the start time receive a 50% refund. Cancellations made less than 48 hours before the start time are not refundable. A booking made before these timings were published keeps the ones in force when it was made.
           </p>
         </Card>
 

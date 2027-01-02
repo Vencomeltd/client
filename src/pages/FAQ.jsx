@@ -17,7 +17,7 @@ const FAQ_CATEGORIES = [
       { q: "How do I book a space?", a: "Search for a space by location, date, and type. Select your preferred listing, choose your dates and duration, then click Book Now or Request to Book. You'll receive a confirmation once the host approves your request." },
       { q: "What is the difference between Instant Book and Request to Book?", a: "Instant Book spaces are confirmed immediately upon payment. Request to Book spaces require host approval — hosts have 24 hours to accept or decline your request." },
       { q: "Can I book a space for multiple days?", a: "Yes. VenCome supports hourly, daily, weekly, monthly, and annual bookings. Select your check-in and check-out dates and the pricing will be calculated automatically." },
-      { q: "Can I cancel a booking?", a: "Yes. You can cancel from your customer dashboard. Cancellation policies vary by listing — please check the specific policy on the listing page before booking." },
+      { q: "Can I cancel a booking?", a: "Yes. You can cancel from your customer dashboard. Cancel more than 72 hours before check-in for a full refund, or 48 to 72 hours before for 50%. There is no refund less than 48 hours before check-in." },
     ]
   },
   {
