@@ -7,11 +7,17 @@ import { COUNTRIES } from "../components/CountrySelect";
 import DepositSection, { depositPolicyPayload, depositPolicyFromListing } from "../components/DepositSection";
 import PriceTaxFields from "../components/PriceTaxFields";
 import { vatPayload, vatFormState, minimumTermPayload } from "../utils/vatForm";
+import { includedItems } from "../utils/includedItems";
 import { addHalfDay, halfDayFormState, halfDayProblem } from "../utils/halfDay";
 import ExtraVatFields from "../components/ExtraVatFields";
 import HalfDayFields from "../components/HalfDayFields";
 import HourlyRateFields from "../components/HourlyRateFields";
 import { addSpecialRates, specialRatesFormState, specialRatesProblem } from "../utils/specialRates";
+import TimeBlocks from "../components/TimeBlocks";
+import FixedSlotsSwitch from "../components/FixedSlotsSwitch";
+import { cleanBlocks, flatDayHours, groupDayHours } from "../utils/openingHours";
+import WeeklySlotsFields from "../components/WeeklySlotsFields";
+import { addWeeklySlots, weeklySlotsFormState, weeklySlotsProblem } from "../utils/weeklySlots";
 import { minBookingHoursPayload } from "../utils/minBookingHours";
 import BuildingRoomsEditor from "../components/BuildingRoomsEditor";
 import MemberDaysNotice from "../components/MemberDaysNotice";
@@ -95,6 +101,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
       annual: { enabled: false, price: "" },
     },
     ...specialRatesFormState(),
+    ...weeklySlotsFormState(),
     graduatedWeekly: { enabled: false, thresholdWeeks: "", rateAfterThreshold: "" },
     deposit: { enabled: false, amount: "" },
     depositPolicy: { mode: "none", amount: "", longStayFallback: "none" },
@@ -113,6 +120,8 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
       hoursMode: "same",
       is24Hours: false,
       dayHours: {},
+      extraBlocks: [],
+      fixedSlots: false,
     },
     bufferTime: { before: "", after: "" },
     capacity: "",
@@ -198,7 +207,8 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
         setFormData({
           title: p.title || "",
           description: p.description || "",
-          whatsIncluded: p.whatsIncluded || "",
+          // Older listings saved their paid add-ons here too.
+          whatsIncluded: includedItems(p).join(", "),
           category: p.category?._id || p.category || "",
           categoryIds: (p.categories?.length ? p.categories : [p.category])
             .map((c) => c?._id || c)
@@ -216,6 +226,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
           extras: p.extras || [],
           pricing,
           ...specialRatesFormState(p.pricing),
+          ...weeklySlotsFormState(p.pricing),
           graduatedWeekly: {
             enabled: p.pricing?.graduatedWeekly?.enabled || false,
             thresholdWeeks: p.pricing?.graduatedWeekly?.thresholdWeeks || "",
@@ -246,14 +257,9 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
             instantBook: p.bookingSettings?.instantBook || false,
             hoursMode: p.availability?.hoursMode || "same",
             is24Hours: p.availability?.is24Hours || false,
-            dayHours: (p.availability?.dayHours || []).reduce((acc, entry) => {
-              acc[entry.day] = {
-                openTime: entry.openTime || "",
-                closeTime: entry.closeTime || "",
-                is24Hours: entry.is24Hours || false,
-              };
-              return acc;
-            }, {}),
+            extraBlocks: p.availability?.extraBlocks || [],
+            fixedSlots: !!p.availability?.fixedSlots,
+            dayHours: groupDayHours(p.availability?.dayHours),
           },
           bufferTime: {
             before: p.bookingSettings?.bufferBefore || "",
@@ -363,7 +369,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
       alert(featuresProblem);
       return;
     }
-    const halfProblem = halfDayProblem(formData.pricing.daily) || specialRatesProblem(formData);
+    const halfProblem = halfDayProblem(formData.pricing.daily) || specialRatesProblem(formData) || weeklySlotsProblem(formData);
     if (halfProblem) {
       alert(halfProblem);
       return;
@@ -386,6 +392,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
       // property.pricing wholesale on save, so omitting it here would
       // silently wipe out any customDayPricing set previously.
       addSpecialRates(flatPricing, formData);
+      addWeeklySlots(flatPricing, formData);
       // Same wholesale-replace reasoning applies to graduatedWeekly.
       flatPricing.graduatedWeekly =
         formData.graduatedWeekly.enabled && formData.graduatedWeekly.thresholdWeeks && formData.graduatedWeekly.rateAfterThreshold
@@ -465,9 +472,12 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
           minNotice: formData.availability.minNotice,
           hoursMode: formData.availability.hoursMode || "same",
           is24Hours: formData.availability.hoursMode === "same" ? !!formData.availability.is24Hours : false,
+          extraBlocks:
+            formData.availability.hoursMode !== "custom" && !formData.availability.is24Hours ? cleanBlocks(formData.availability.extraBlocks) : [],
+          fixedSlots: !!formData.availability.fixedSlots,
           dayHours:
             formData.availability.hoursMode === "custom"
-              ? Object.entries(formData.availability.dayHours || {}).map(([day, hours]) => ({ day, ...hours }))
+              ? flatDayHours(formData.availability.dayHours)
               : [],
         })
       );
@@ -1352,6 +1362,11 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
             />
           )}
 
+          <WeeklySlotsFields
+            value={formData.weeklySlots}
+            onChange={(weeklySlots) => setFormData((prev) => ({ ...prev, weeklySlots }))}
+          />
+
           {formData.pricing.weekly?.enabled && (
             <div style={{ marginTop: "16px", border: "1.5px solid #E5E7EB", borderRadius: "12px", padding: "16px" }}>
               <label
@@ -1757,6 +1772,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
                             </div>
                           </div>
                         )}
+                        {!hours.is24Hours && <TimeBlocks blocks={hours.extra} onChange={(extra) => updateDayHours(day, { extra })} />}
                       </div>
                     );
                   })
@@ -1843,8 +1859,18 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
                     </div>
                   </div>
                 )}
+                {!formData.availability.is24Hours && (
+                  <TimeBlocks
+                    blocks={formData.availability.extraBlocks}
+                    onChange={(extraBlocks) => setFormData((prev) => ({ ...prev, availability: { ...prev.availability, extraBlocks } }))}
+                  />
+                )}
               </>
             )}
+            <FixedSlotsSwitch
+              checked={formData.availability.fixedSlots}
+              onChange={(fixedSlots) => setFormData((prev) => ({ ...prev, availability: { ...prev.availability, fixedSlots } }))}
+            />
           </div>
           {!building && (
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
