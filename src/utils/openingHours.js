@@ -21,6 +21,16 @@ export function dayBlocks(weekday, availability) {
     .sort((a, b) => a.open.localeCompare(b.open));
 }
 
+// Blocks that touch or overlap (14:00-18:00, 18:00-24:00) as one: a booking may
+// run across the join. Fixed slots stay separate.
+export const joinBlocks = (blocks) =>
+  blocks.reduce((joined, block) => {
+    const last = joined[joined.length - 1];
+    if (!last || block.open > last.close) joined.push({ ...block });
+    else if (block.close > last.close) last.close = block.close;
+    return joined;
+  }, []);
+
 export const blocksText = (blocks) => blocks.map((b) => `${b.open} - ${b.close}`).join(", ");
 
 const filled = (blocks) => (blocks || []).filter((b) => b.openTime && b.closeTime);

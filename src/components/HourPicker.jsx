@@ -2,7 +2,7 @@
 // host's fixed slots, or a start and end inside the opening hours. `taken` is
 // the listing's booked and blocked ranges; the server re-checks everything.
 import { useState } from "react";
-import { dayBlocks, isAllDay } from "../utils/openingHours";
+import { dayBlocks, isAllDay, joinBlocks } from "../utils/openingHours";
 import { openWeekdays, ukTime } from "../utils/recurringDates";
 
 const STEP = 30 * 60 * 1000;
@@ -21,6 +21,7 @@ export default function HourPicker({ availability = {}, taken = [], openDays, mi
   const noHours = date && !closed && !blocks.length;
   if (noHours) blocks = [{ open: "00:00", close: "24:00" }];
   const fixed = availability.fixedSlots && !noHours && !allDay;
+  if (!fixed) blocks = joinBlocks(blocks);
 
   const free = (start, end) =>
     start > Date.now() &&
