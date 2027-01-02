@@ -98,10 +98,10 @@ export const apiFetch = async (endpoint, options = {}) => {
   }
 
   // An admin building a listing for a customer in the host wizard (see
-  // CreateSpace.jsx, ?forHost=). Only draft requests and the create-listing
-  // POST carry it, and the server only honours it for admins.
+  // CreateSpace.jsx, ?forHost=). Only draft requests, a draft's lease and the
+  // create-listing POST carry it, and the server only honours it for admins.
   const method = (options.method || "GET").toUpperCase();
-  if (actAsHost && (endpoint.startsWith("/drafts") || (endpoint === "/properties" && method === "POST"))) {
+  if (actAsHost && (endpoint.startsWith("/drafts") || endpoint === "/upload/lease" || (endpoint === "/properties" && method === "POST"))) {
     headers["X-Act-As-Host"] = actAsHost;
   }
 

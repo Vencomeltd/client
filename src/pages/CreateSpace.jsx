@@ -1205,6 +1205,17 @@ export default function CreateSpace() {
     return data.url;
   };
 
+  // A lease has no public link: it goes to private storage, and the draft keeps
+  // the reference the server answers with.
+  const uploadLease = async (file) => {
+    const body = new FormData();
+    body.append("file", file);
+    const res = await apiFetch("/upload/lease", { method: "POST", body });
+    const data = await res.json();
+    if (!res.ok || !data.ref) throw new Error(data.error || "Upload failed");
+    return data.ref;
+  };
+
   // Required fields, checked at Publish -- each with the step that fixes it.
   // (Category, location and title block Continue on their own steps.)
   const publishIssues = () => {
@@ -1405,7 +1416,7 @@ export default function CreateSpace() {
         formData.append("leaseFile", form.leaseAgreement);
       } else if (typeof form.leaseAgreement === "string" && form.leaseAgreement) {
         // Already uploaded earlier (e.g. resumed from a draft) — pass its
-        // URL through directly instead of re-uploading.
+        // reference through directly instead of re-uploading.
         formData.append("existingLeaseAgreement", form.leaseAgreement);
       }
 
@@ -1509,7 +1520,7 @@ export default function CreateSpace() {
       );
       const resolvedMap = new Map(resolvedPairs);
       const leaseFileToUpload = form.leaseAgreement instanceof File ? form.leaseAgreement : null;
-      const resolvedLeaseUrl = leaseFileToUpload ? await uploadFileToR2(leaseFileToUpload) : null;
+      const resolvedLeaseUrl = leaseFileToUpload ? await uploadLease(leaseFileToUpload) : null;
       const videoFileToUpload = form.video instanceof File ? form.video : null;
       const resolvedVideoUrl = videoFileToUpload ? await uploadFileToR2(videoFileToUpload) : null;
 

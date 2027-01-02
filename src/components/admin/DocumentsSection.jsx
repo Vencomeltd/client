@@ -44,7 +44,7 @@ export default function DocumentsSection({ onToast }) {
           </button>
         ))}
       </div>
-      {tab === "team" ? <TeamDocuments onToast={onToast} /> : <WebsiteUploads />}
+      {tab === "team" ? <TeamDocuments onToast={onToast} /> : <WebsiteUploads onToast={onToast} />}
     </>
   );
 }
