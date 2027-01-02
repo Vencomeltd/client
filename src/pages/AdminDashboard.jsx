@@ -1,3 +1,4 @@
+import { includedItems } from "../utils/includedItems";
 import { downloadPrivateFile, leaseFileName } from "../utils/privateFile";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -1747,7 +1748,8 @@ function AdminEditListingModal({ listingId, onClose, onSaved, onEditListing, onO
         const loaded = {
           title: p.title || "",
           description: p.description || "",
-          whatsIncluded: p.whatsIncluded || "",
+          // Older listings saved their paid add-ons here too.
+          whatsIncluded: includedItems(p).join(", "),
           subcategory: p.subcategory || "",
           address: p.location?.address || "",
           city: p.location?.city || "",
