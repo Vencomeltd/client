@@ -1752,7 +1752,8 @@ export default function CreateSpace() {
           <p className="mt-2 text-[14px] text-[#6B7280]">
             You have {draftsList.length} saved draft
             {draftsList.length === 1 ? "" : "s"}. Pick one to continue, or
-            start a new space.
+            start a new space. Drafts not edited for 30 days are removed, and we
+            email you first.
           </p>
 
           <div className="mt-8 space-y-3">
