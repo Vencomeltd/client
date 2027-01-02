@@ -42,7 +42,7 @@ import PlatformReviewModal from "../components/PlatformReviewModal";
 import { minBookingHoursOf, rangeShorterThanMinimum } from "../utils/minBookingHours";
 import { baseHourlyRate, calculateDailyPriceWithBreakdown, calculateHourlyPriceWithBreakdown, getLowestWeeklyRate, lowestHourlyRate } from "../utils/dayPricing";
 import { getResponsiveImageProps, optimizedImageUrl } from "../utils/responsiveImage";
-import { addExtras, quote as quotePrice } from "../utils/vatPricing";
+import { addExtras, pickExtras, quote as quotePrice } from "../utils/vatPricing";
 import {
   recurringDays,
   recurringBookings,
@@ -60,6 +60,8 @@ import { fromPrice, isBuilding, unitAvailability as roomAvailability, unitsAvail
 import { flexibleHours, halfDaySlots } from "../utils/halfDay";
 import { trackSite } from "../utils/siteEvents";
 import HalfDayPicker from "../components/HalfDayPicker";
+import HourPicker from "../components/HourPicker";
+import { blocksText, dayBlocks, isAllDay } from "../utils/openingHours";
 import ActivityPicker from "../components/ActivityPicker";
 import ListingAtAGlance from "../components/ListingAtAGlance";
 import { loadRelated } from "../utils/relatedListings";
@@ -462,19 +464,15 @@ const normalizePropertyData = (property) => {
       : property.availability?.hoursMode === "custom"
       ? "Varies by day"
       : openTime && closeTime
-      ? `${openTime} - ${closeTime}`
+      ? blocksText(dayBlocks(1, property.availability))
       : "Hours available on request",
     availabilityDayHours:
       property.availability?.hoursMode === "custom"
-        ? ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((day) => {
-            const entry = (property.availability?.dayHours || []).find((d) => d.day === day);
-            const label = !entry
-              ? "Closed"
-              : entry.is24Hours
+        ? ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((day, index) => {
+            const weekday = (index + 1) % 7;
+            const label = isAllDay(weekday, property.availability)
               ? "Open 24 hours"
-              : entry.openTime && entry.closeTime
-              ? `${entry.openTime} - ${entry.closeTime}`
-              : "Closed";
+              : blocksText(dayBlocks(weekday, property.availability)) || "Closed";
             return { day, label };
           })
         : null,
@@ -921,6 +919,8 @@ export default function PropertyDetails() {
   const [guests, setGuests] = useState(1);
   // Names of the add-ons the guest ticked (single bookings only).
   const [chosenAddOns, setChosenAddOns] = useState([]);
+  // Hours or days wanted of each add-on charged that way.
+  const [addOnAmounts, setAddOnAmounts] = useState({});
   const [bookingReason, setBookingReason] = useState("");
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingError, setBookingError] = useState(null);
@@ -1494,6 +1494,30 @@ export default function PropertyDetails() {
     return { items, total, totals, unit: selectedTier.unit, standardHours };
   }, [bookingMode, selectedTier, recurringConfig, property?.pricing, property?.availability, activity]);
 
+  // How long the booking runs, for add-ons charged by the hour or day.
+  const addOnSpan = useMemo(() => {
+    const from = new Date(checkIn || 0);
+    const to = new Date(checkOut || 0);
+    const days = selectedTier?.unit === "day" ? bookingMetrics.units : Math.max(1, Math.ceil((to - from) / 864e5));
+    return selectedTier?.unit === "day"
+      ? { checkInDate: new Date(0), checkOutDate: new Date(days * 864e5), nights: days }
+      : { checkInDate: from, checkOutDate: to };
+  }, [checkIn, checkOut, selectedTier?.unit, bookingMetrics.units]);
+  // The ticked add-ons as the server takes them. Per hour starts at the whole
+  // of an hourly booking, otherwise one hour; per day at every day.
+  const addOnSelection = useMemo(
+    () =>
+      (property?.extras || [])
+        .filter((e) => chosenAddOns.includes(e.name))
+        .map((e) => {
+          if (e.per !== "hour" && e.per !== "day") return e.name;
+          const most = pickExtras([e], [e.name], addOnSpan)[0].quantity;
+          const wanted = Number(addOnAmounts[e.name]) || (e.per === "day" || selectedTier?.unit === "hour" ? most : 1);
+          return { name: e.name, quantity: Math.min(wanted, most) };
+        }),
+    [property?.extras, chosenAddOns, addOnAmounts, addOnSpan, selectedTier?.unit],
+  );
+
   // The booking panel's total: utilities + VAT on the core (same function the
   // server prices the booking with).
   const bookingQuote = useMemo(() => {
@@ -1503,9 +1527,9 @@ export default function PropertyDetails() {
       quantity: bookingMetrics.units,
       tax: property?.pricing?.vat?.[VAT_KEY_BY_UNIT[selectedTier.unit]],
     });
-    const ticked = bookingMode === "single" ? (property?.extras || []).filter((e) => chosenAddOns.includes(e.name)) : [];
+    const ticked = bookingMode === "single" ? pickExtras(property?.extras, addOnSelection, addOnSpan) : [];
     return addExtras(quote, ticked);
-  }, [bookingMetrics, selectedTier, property?.pricing?.vat, property?.extras, chosenAddOns, bookingMode]);
+  }, [bookingMetrics, selectedTier, property?.pricing?.vat, property?.extras, addOnSelection, addOnSpan, bookingMode]);
 
   // A listing with a minimum term books monthly as a lease, paid month by
   // month (server: POST /bookings/lease). Each month is priced on its own.
@@ -1684,14 +1708,14 @@ export default function PropertyDetails() {
     setBookingError(null);
     setBookingSuccess(false);
     // A half-day slot is exact times: the date sync must not rewrite it.
-    if (value && selectedDurationType !== "halfDay") setSelectedStartDate(new Date(value));
+    if (value && !["halfDay", "hourly"].includes(selectedDurationType)) setSelectedStartDate(new Date(value));
   };
 
   const handleCheckOutChange = (value) => {
     setCheckOut(value);
     setBookingError(null);
     setBookingSuccess(false);
-    if (value && selectedDurationType !== "halfDay") setSelectedEndDate(new Date(value));
+    if (value && !["halfDay", "hourly"].includes(selectedDurationType)) setSelectedEndDate(new Date(value));
   };
 
   // The actual booking submission. Split out from the click handler so the
@@ -1864,7 +1888,7 @@ export default function PropertyDetails() {
       formData.append("checkOut", ranges[0].checkOut);
       formData.append("guests", guests);
       formData.append("reason", bookingReason.trim());
-      formData.append("extras", JSON.stringify(chosenAddOns));
+      formData.append("extras", JSON.stringify(addOnSelection));
       if (selectedTier?.unit) {
         formData.append("pricingUnit", selectedTier.unit);
       }
@@ -2273,6 +2297,8 @@ export default function PropertyDetails() {
                 guests={guests}
                 onGuestsChange={setGuests}
                 chosenAddOns={chosenAddOns}
+                addOnSelection={addOnSelection}
+                onAddOnAmountChange={(name, value) => setAddOnAmounts((prev) => ({ ...prev, [name]: value }))}
                 onChosenAddOnsChange={setChosenAddOns}
                 bookingReason={bookingReason}
                 onBookingReasonChange={setBookingReason}
@@ -4292,6 +4318,8 @@ function BookingSidebar({
   guests,
   onGuestsChange,
   chosenAddOns,
+  addOnSelection,
+  onAddOnAmountChange,
   onChosenAddOnsChange,
   bookingReason,
   onBookingReasonChange,
@@ -4337,6 +4365,10 @@ function BookingSidebar({
   // Recurring needs a start date (and times, for hourly) before it can book.
   const recurringIncomplete = bookingMode === "recurring" && !recurringPreview?.items.length;
   // Repeat days on offer: only days the space is open.
+  const fixedHourly = selectedDurationType === "hourly" && !!property?.availability?.fixedSlots;
+  useEffect(() => {
+    if (fixedHourly && bookingMode !== "single") onBookingModeChange("single");
+  }, [fixedHourly, bookingMode, onBookingModeChange]);
   const repeatDayChips = WEEKDAY_CHIPS.filter(({ day }) => openWeekdays(property?.availability?.openDays || []).includes(day));
 
   return (
@@ -4468,7 +4500,7 @@ function BookingSidebar({
             { key: "single", label: "Single" },
             { key: "multiple", label: "Multiple Dates" },
             { key: "recurring", label: "Recurring" },
-          ].map((mode) => (
+          ].filter((mode) => !fixedHourly || mode.key === "single").map((mode) => (
             <button
               key={mode.key}
               onClick={() => onBookingModeChange(mode.key)}
@@ -4493,7 +4525,22 @@ function BookingSidebar({
         </div>
       </div>
 
-      {bookingMode === "single" && (
+      {bookingMode === "single" && selectedDurationType === "hourly" && (
+        <HourPicker
+          availability={property?.availability}
+          taken={takenRanges}
+          openDays={property?.availability?.openDays}
+          minHours={minBookingHoursOf(property)}
+          checkIn={checkIn}
+          checkOut={checkOut}
+          onPick={(start, end) => {
+            onCheckInChange(start);
+            onCheckOutChange(end);
+          }}
+        />
+      )}
+
+      {bookingMode === "single" && selectedDurationType !== "hourly" && (
         <div style={{ marginBottom: "16px" }}>
           <div>
             <label style={{ fontSize: "13px", fontWeight: "600", color: "#374151", display: "block", marginBottom: "6px" }}>
@@ -4895,21 +4942,38 @@ function BookingSidebar({
       {!leaseQuote && bookingMode === "single" && (property?.extras || []).some((e) => e.name) && (
         <div style={{ marginBottom: 16 }}>
           <p style={{ fontSize: 13, fontWeight: 600, color: "#374151", margin: "0 0 8px" }}>Add-ons</p>
-          {property.extras.filter((e) => e.name).map((extra) => (
-            <label key={extra.name} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, marginBottom: 6, cursor: "pointer" }}>
-              <input
-                type="checkbox"
-                checked={chosenAddOns.includes(extra.name)}
-                onChange={(e) =>
-                  onChosenAddOnsChange(e.target.checked ? [...chosenAddOns, extra.name] : chosenAddOns.filter((n) => n !== extra.name))
-                }
-              />
-              <span style={{ flex: 1 }}>{extra.name}</span>
-              <span style={{ color: "#6B7280" }}>
-                {addOnPrice(extra)}
-              </span>
-            </label>
-          ))}
+          {property.extras.filter((e) => e.name).map((extra) => {
+            const amount = addOnSelection.find((s) => s.name === extra.name)?.quantity;
+            return (
+              <div key={extra.name} style={{ marginBottom: 6 }}>
+                <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={chosenAddOns.includes(extra.name)}
+                    onChange={(e) =>
+                      onChosenAddOnsChange(e.target.checked ? [...chosenAddOns, extra.name] : chosenAddOns.filter((n) => n !== extra.name))
+                    }
+                  />
+                  <span style={{ flex: 1 }}>{extra.name}</span>
+                  <span style={{ color: "#6B7280" }}>
+                    {addOnPrice(extra)}
+                  </span>
+                </label>
+                {amount !== undefined && (
+                  <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#374151", margin: "4px 0 0 24px" }}>
+                    How many {extra.per === "hour" ? "hours" : "days"}?
+                    <input
+                      type="number"
+                      min="1"
+                      value={amount}
+                      onChange={(e) => onAddOnAmountChange(extra.name, e.target.value)}
+                      style={{ width: 70, padding: "4px 8px", borderRadius: 6, border: "1.5px solid #E5E7EB" }}
+                    />
+                  </label>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 

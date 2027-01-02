@@ -12,6 +12,9 @@ import ExtraVatFields from "../components/ExtraVatFields";
 import HalfDayFields from "../components/HalfDayFields";
 import HourlyRateFields from "../components/HourlyRateFields";
 import { addSpecialRates, specialRatesFormState, specialRatesProblem } from "../utils/specialRates";
+import TimeBlocks from "../components/TimeBlocks";
+import FixedSlotsSwitch from "../components/FixedSlotsSwitch";
+import { cleanBlocks, flatDayHours, groupDayHours } from "../utils/openingHours";
 import WeeklySlotsFields from "../components/WeeklySlotsFields";
 import { addWeeklySlots, weeklySlotsFormState, weeklySlotsProblem } from "../utils/weeklySlots";
 import { minBookingHoursPayload } from "../utils/minBookingHours";
@@ -116,6 +119,8 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
       hoursMode: "same",
       is24Hours: false,
       dayHours: {},
+      extraBlocks: [],
+      fixedSlots: false,
     },
     bufferTime: { before: "", after: "" },
     capacity: "",
@@ -250,14 +255,9 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
             instantBook: p.bookingSettings?.instantBook || false,
             hoursMode: p.availability?.hoursMode || "same",
             is24Hours: p.availability?.is24Hours || false,
-            dayHours: (p.availability?.dayHours || []).reduce((acc, entry) => {
-              acc[entry.day] = {
-                openTime: entry.openTime || "",
-                closeTime: entry.closeTime || "",
-                is24Hours: entry.is24Hours || false,
-              };
-              return acc;
-            }, {}),
+            extraBlocks: p.availability?.extraBlocks || [],
+            fixedSlots: !!p.availability?.fixedSlots,
+            dayHours: groupDayHours(p.availability?.dayHours),
           },
           bufferTime: {
             before: p.bookingSettings?.bufferBefore || "",
@@ -470,9 +470,12 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
           minNotice: formData.availability.minNotice,
           hoursMode: formData.availability.hoursMode || "same",
           is24Hours: formData.availability.hoursMode === "same" ? !!formData.availability.is24Hours : false,
+          extraBlocks:
+            formData.availability.hoursMode !== "custom" && !formData.availability.is24Hours ? cleanBlocks(formData.availability.extraBlocks) : [],
+          fixedSlots: !!formData.availability.fixedSlots,
           dayHours:
             formData.availability.hoursMode === "custom"
-              ? Object.entries(formData.availability.dayHours || {}).map(([day, hours]) => ({ day, ...hours }))
+              ? flatDayHours(formData.availability.dayHours)
               : [],
         })
       );
@@ -1767,6 +1770,7 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
                             </div>
                           </div>
                         )}
+                        {!hours.is24Hours && <TimeBlocks blocks={hours.extra} onChange={(extra) => updateDayHours(day, { extra })} />}
                       </div>
                     );
                   })
@@ -1853,8 +1857,18 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
                     </div>
                   </div>
                 )}
+                {!formData.availability.is24Hours && (
+                  <TimeBlocks
+                    blocks={formData.availability.extraBlocks}
+                    onChange={(extraBlocks) => setFormData((prev) => ({ ...prev, availability: { ...prev.availability, extraBlocks } }))}
+                  />
+                )}
               </>
             )}
+            <FixedSlotsSwitch
+              checked={formData.availability.fixedSlots}
+              onChange={(fixedSlots) => setFormData((prev) => ({ ...prev, availability: { ...prev.availability, fixedSlots } }))}
+            />
           </div>
           {!building && (
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>

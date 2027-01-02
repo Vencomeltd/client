@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import BlockHours from "./BlockHours";
 
 const DAY_INDEX = { Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6, Sunday: 0 };
 const DAYS_SHORT = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
@@ -286,6 +287,8 @@ export default function BlockDatesEditor({ blockedDates, onChange, unitsCount = 
           </button>
         </div>
       </div>
+
+      <BlockHours blockedDates={blockedDates} onChange={onChange} unitIndex={selectedUnit} />
 
       <div style={{ display: "flex", gap: "12px", marginBottom: "20px" }}>
         <button

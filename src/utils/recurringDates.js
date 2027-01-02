@@ -7,6 +7,8 @@
 // Days are UK calendar days ("YYYY-MM-DD"); times are UK wall-clock times,
 // whatever timezone the guest's browser is in.
 
+import { dayBlocks } from "./openingHours.js";
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 // Hourly listings book their opening hours; these apply when none are set.
@@ -81,13 +83,9 @@ export function ukTime(ymd, hhmm) {
 // The space's opening hours on a day (same rules as the server's
 // resolveDayHours), or null when the host hasn't set any.
 export function openingHours(ymd, availability = {}) {
-  let source = availability;
-  if (availability.hoursMode === "custom") {
-    const entry = (availability.dayHours || []).find((d) => d.day === DAY_NAMES[weekdayOf(ymd)]);
-    if (entry) source = entry;
-  }
-  if (source.is24Hours) return { open: "00:00", close: "24:00" };
-  return source.openTime && source.closeTime ? { open: source.openTime, close: source.closeTime } : null;
+  // The first block of the day; recurring hourly bookings take that one.
+  const [block] = dayBlocks(weekdayOf(ymd), availability);
+  return block || null;
 }
 
 // Check-in/check-out for each day. Hourly listings book the opening hours;
