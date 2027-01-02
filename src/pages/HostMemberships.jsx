@@ -276,7 +276,7 @@ function PlanRow({ listing, plan, onEdit, onChanged }) {
 
 // A listing or draft with its plans. `editing` is the id of the plan whose form
 // is open, NEW for one being added, or null.
-function ListingPlans({ listing, editing, onEdit, onClose, onChanged }) {
+function ListingPlans({ listing, embedded, editing, onEdit, onClose, onChanged }) {
   const { plans } = listing;
   const form = (plan) => (
     <PlanForm
@@ -292,19 +292,25 @@ function ListingPlans({ listing, editing, onEdit, onClose, onChanged }) {
   return (
     <section className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5">
       <h2 className="break-words text-base font-bold text-gray-900">
-        {listing.title}
-        {listing.isDraft && (
+        {embedded ? "Monthly membership" : listing.title}
+        {!embedded && listing.isDraft && (
           <span className="ml-2 inline-block rounded-full bg-gray-200 px-2.5 py-0.5 align-middle text-xs font-bold text-gray-700">Draft</span>
         )}
       </h2>
-      {listing.building && <p className="text-xs text-gray-500">{listing.building}</p>}
+      {embedded ? (
+        <p className="mt-0.5 text-sm text-gray-600">
+          Optional. Members pay each month and pick their days, any mix of weekdays. Press Save plan before you leave this page.
+        </p>
+      ) : (
+        listing.building && <p className="text-xs text-gray-500">{listing.building}</p>
+      )}
       {plans.length === 0 && <p className="mt-1 text-sm text-gray-600">No membership yet</p>}
       {plans.length > 1 && (
         <p className="mt-1 text-xs text-gray-500">
           These share the space's days, so each person who joins one can leave fewer places on the others.
         </p>
       )}
-      {listing.isDraft && (
+      {!embedded && listing.isDraft && (
         <Link to={`/create-space?draft=${listing.id}`} className="mt-1 inline-block text-xs font-semibold text-[#2E58EC] hover:underline">
           Continue this draft
         </Link>
@@ -330,6 +336,43 @@ function ListingPlans({ listing, editing, onEdit, onClose, onChanged }) {
             </button>
           )}
     </section>
+  );
+}
+
+// The same membership setup inside a listing's (or draft's) Pricing section.
+// `saves` changes when the draft is saved, to re-read it.
+export function ListingMemberships({ listingId, saves }) {
+  const [listing, setListing] = useState(null);
+  const [editing, setEditing] = useState(null); // a plan id, NEW or null
+
+  const load = useCallback(async () => {
+    try {
+      const res = await apiFetch("/memberships/listings");
+      if (!res.ok) return;
+      const data = await res.json();
+      const draft = data.drafts.find((d) => d.id === listingId);
+      setListing(draft ? { ...draft, isDraft: true } : data.listings.find((l) => l.id === listingId) || null);
+    } catch {
+      // The rest of the pricing step still works without this.
+    }
+  }, [listingId]);
+
+  useEffect(() => {
+    load();
+  }, [load, saves]);
+
+  if (!listing) return null; // not loaded yet, or not the signed-in host's
+  return (
+    <div className="my-4">
+      <ListingPlans
+        embedded
+        listing={listing}
+        editing={editing}
+        onEdit={setEditing}
+        onClose={() => setEditing(null)}
+        onChanged={load}
+      />
+    </div>
   );
 }
 

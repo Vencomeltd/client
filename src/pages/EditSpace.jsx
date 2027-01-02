@@ -17,6 +17,7 @@ import TimeBlocks from "../components/TimeBlocks";
 import FixedSlotsSwitch from "../components/FixedSlotsSwitch";
 import { cleanBlocks, flatDayHours, groupDayHours } from "../utils/openingHours";
 import WeeklySlotsFields from "../components/WeeklySlotsFields";
+import { ListingMemberships } from "./HostMemberships";
 import { addWeeklySlots, weeklySlotsFormState, weeklySlotsProblem } from "../utils/weeklySlots";
 import { minBookingHoursPayload } from "../utils/minBookingHours";
 import BuildingRoomsEditor from "../components/BuildingRoomsEditor";
@@ -1507,6 +1508,8 @@ export default function EditSpace({ embedded = false, idOverride, onClose } = {}
             </div>
           )}
         </div>
+
+        {!embedded && <ListingMemberships listingId={id} />}
 
         <div
           style={{
