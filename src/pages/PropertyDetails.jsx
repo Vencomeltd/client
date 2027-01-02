@@ -3434,6 +3434,7 @@ function AmenitiesSection({ property }) {
   const addOns = addOnsOf(property);
 
   return (
+    <>
     <div className="border-b border-[#E5E7EB] py-6">
       <h2 className="text-[20px] font-bold text-[#0A1628]">What's Included</h2>
 
@@ -3488,10 +3489,12 @@ function AmenitiesSection({ property }) {
           </p>
         )}
       </div>
+    </div>
 
+      {/* A section of its own, so paid extras can't be read as included. */}
       {addOns.length > 0 ? (
-        <div className="mt-6">
-          <h3 className="text-[16px] font-bold text-[#0A1628]">Optional add-ons</h3>
+        <div className="border-b border-[#E5E7EB] py-6">
+          <h2 className="text-[20px] font-bold text-[#0A1628]">Optional add-ons</h2>
           <p className="mt-1 text-[13px] text-[#6B7280]">Not included in the price. Choose them when you book.</p>
           <ul className="mt-3 grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2">
             {addOns.map((extra) => (
@@ -3503,7 +3506,7 @@ function AmenitiesSection({ property }) {
           </ul>
         </div>
       ) : null}
-    </div>
+    </>
   );
 }
 
