@@ -41,6 +41,7 @@ import WeeklySlotsFields from "../components/WeeklySlotsFields";
 import { addWeeklySlots, weeklySlotsFormState, weeklySlotsProblem } from "../utils/weeklySlots";
 import { minBookingHoursPayload } from "../utils/minBookingHours";
 import DraftMembership from "../components/DraftMembership";
+import { ListingMemberships } from "./HostMemberships";
 import { BUILDING_SKIPPED_FIELDS, ROOM_SKIPPED_FIELDS, roomFeaturesProblem, roomUnitDetails } from "../utils/buildingListing";
 import { stripFormatting } from "../utils/formatText";
 
@@ -3460,6 +3461,8 @@ export default function CreateSpace() {
                       onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
                     />
                   )}
+
+                  {!isBuilding && draftId && !forHostId && <ListingMemberships listingId={draftId} saves={draftSaves} />}
 
                   <WeeklySlotsFields
                     value={form.weeklySlots}
