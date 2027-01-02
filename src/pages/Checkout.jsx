@@ -12,7 +12,7 @@ if (!import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY) {
 }
 const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY);
 
-const UNIT_WORD = { hour: "hour", halfday: "half day", day: "night", week: "week", month: "month", year: "year" };
+const UNIT_WORD = { hour: "hour", halfday: "half day", day: "night", week: "week", month: "month", year: "year", slot: "performance" };
 
 // "Wed 4 Nov, 10:00–13:00" for a same-day booking, otherwise "4 Nov – 5 Nov".
 function formatSeriesDate({ checkIn, checkOut }) {
@@ -270,8 +270,8 @@ export default function Checkout() {
                       <Users size={14} />
                       {booking.guests} guest{booking.guests !== 1 ? "s" : ""}
                     </div>
-                    {booking.activity && (
-                      <div style={{ fontSize: 13, color: "#374151", marginTop: 6 }}>Booked for: {booking.activity}</div>
+                    {(booking.activity || booking.slotName) && (
+                      <div style={{ fontSize: 13, color: "#374151", marginTop: 6 }}>Booked for: {booking.activity || booking.slotName}</div>
                     )}
                   </div>
 

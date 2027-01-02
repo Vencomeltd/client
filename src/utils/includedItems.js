@@ -19,5 +19,5 @@ export function includedItems(property) {
 export const addOnPrice = (extra) => {
   const price = Number(extra.price) || 0;
   if (!price) return "Free";
-  return `£${price.toFixed(2)}${extra.vatStatus === "excludes" ? " + VAT" : extra.vatStatus === "includes" ? " inc. VAT" : ""}`;
+  return `£${price.toFixed(2)}${extra.per === "hour" ? " per hour" : extra.per === "day" ? " per day" : ""}${extra.vatStatus === "excludes" ? " + VAT" : extra.vatStatus === "includes" ? " inc. VAT" : ""}`;
 };

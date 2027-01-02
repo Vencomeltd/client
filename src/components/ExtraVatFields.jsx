@@ -5,7 +5,12 @@ const field = { padding: "10px 12px", borderRadius: 8, border: "1.5px solid #E5E
 export default function ExtraVatFields({ extra, onChange }) {
   const status = extra.vatStatus || "none";
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+      <select aria-label="How this add-on is charged" value={extra.per || "booking"} onChange={(e) => onChange({ per: e.target.value })} style={field}>
+        <option value="booking">One-off</option>
+        <option value="hour">Per hour</option>
+        <option value="day">Per day</option>
+      </select>
       <select aria-label="VAT on this add-on" value={status} onChange={(e) => onChange({ vatStatus: e.target.value })} style={field}>
         <option value="none">No VAT</option>
         <option value="excludes">Plus VAT</option>

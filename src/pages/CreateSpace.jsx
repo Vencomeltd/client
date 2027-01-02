@@ -34,6 +34,11 @@ import ExtraVatFields from "../components/ExtraVatFields";
 import HalfDayFields from "../components/HalfDayFields";
 import HourlyRateFields from "../components/HourlyRateFields";
 import { addSpecialRates, legacyDraftRates, specialRatesProblem } from "../utils/specialRates";
+import TimeBlocks from "../components/TimeBlocks";
+import FixedSlotsSwitch from "../components/FixedSlotsSwitch";
+import { cleanBlocks, flatDayHours, groupDayHours } from "../utils/openingHours";
+import WeeklySlotsFields from "../components/WeeklySlotsFields";
+import { addWeeklySlots, weeklySlotsFormState, weeklySlotsProblem } from "../utils/weeklySlots";
 import { minBookingHoursPayload } from "../utils/minBookingHours";
 import DraftMembership from "../components/DraftMembership";
 import { BUILDING_SKIPPED_FIELDS, ROOM_SKIPPED_FIELDS, roomFeaturesProblem, roomUnitDetails } from "../utils/buildingListing";
@@ -254,6 +259,7 @@ const defaultState = {
   hourlyDayPricing: [],
   // Hourly prices per activity: { name, price, weekendPrice }.
   activityRates: [],
+  ...weeklySlotsFormState(),
   // Graduated/stepped WEEKLY pricing -- e.g. £80/week for the first 8
   // weeks, then £100/week after.
   graduatedWeekly: { enabled: false, thresholdWeeks: "", rateAfterThreshold: "" },
@@ -275,6 +281,8 @@ const defaultState = {
   is24Hours: false,
   hoursMode: "same",
   dayHours: {},
+  extraBlocks: [],
+  fixedSlots: false,
   instantBook: false,
   houseRules: "",
   listingTerms: "",
@@ -312,7 +320,9 @@ const availabilityFromBuilding = (a) => ({
   endTime: a?.closeTime || "",
   is24Hours: !!a?.is24Hours,
   hoursMode: a?.hoursMode || "same",
-  dayHours: Object.fromEntries((a?.dayHours || []).map(({ day, ...hours }) => [day, hours])),
+  dayHours: groupDayHours(a?.dayHours),
+  extraBlocks: a?.extraBlocks || [],
+  fixedSlots: !!a?.fixedSlots,
 });
 
 // "Mon, Tue, 09:00 to 17:00" style summary of the building's hours.
@@ -1258,7 +1268,7 @@ export default function CreateSpace() {
     }
     setPublishIssueStep(null);
 
-    const halfProblem = halfDayProblem(form.pricing?.daily) || specialRatesProblem(form);
+    const halfProblem = halfDayProblem(form.pricing?.daily) || specialRatesProblem(form) || weeklySlotsProblem(form);
     if (halfProblem) {
       setError(halfProblem);
       return;
@@ -1286,6 +1296,7 @@ export default function CreateSpace() {
       addHalfDay(flatPricing, form.pricing?.daily);
 
       addSpecialRates(flatPricing, form);
+      addWeeklySlots(flatPricing, form);
 
       if (form.graduatedWeekly?.enabled && form.graduatedWeekly.thresholdWeeks && form.graduatedWeekly.rateAfterThreshold) {
         flatPricing.graduatedWeekly = {
@@ -1368,9 +1379,11 @@ export default function CreateSpace() {
           minNotice: form.minNotice || "24hours",
           is24Hours: form.hoursMode === "same" ? !!form.is24Hours : false,
           hoursMode: form.hoursMode || "same",
+          extraBlocks: form.hoursMode === "same" && !form.is24Hours ? cleanBlocks(form.extraBlocks) : [],
+          fixedSlots: !!form.fixedSlots,
           dayHours:
             form.hoursMode === "custom"
-              ? Object.entries(form.dayHours || {}).map(([day, hours]) => ({ day, ...hours }))
+              ? flatDayHours(form.dayHours)
               : [],
         })
       );
@@ -3448,6 +3461,11 @@ export default function CreateSpace() {
                     />
                   )}
 
+                  <WeeklySlotsFields
+                    value={form.weeklySlots}
+                    onChange={(weeklySlots) => setForm((prev) => ({ ...prev, weeklySlots }))}
+                  />
+
                   {form.pricing.weekly?.enabled && (
                     <div style={{ marginTop: "24px", border: "1.5px solid #E5E7EB", borderRadius: "12px", padding: "20px" }}>
                       <label
@@ -3764,6 +3782,7 @@ export default function CreateSpace() {
                             </div>
                           </div>
                         )}
+                        {!form.is24Hours && <TimeBlocks blocks={form.extraBlocks} onChange={(blocks) => updateField("extraBlocks", blocks)} />}
                       </div>
                     ) : (
                       <div className="mt-4 space-y-3">
@@ -3813,12 +3832,14 @@ export default function CreateSpace() {
                                     </div>
                                   </div>
                                 )}
+                                {!hours.is24Hours && <TimeBlocks blocks={hours.extra} onChange={(extra) => updateDayHours(day, { extra })} />}
                               </div>
                             );
                           })
                         )}
                       </div>
                     )}
+                    <FixedSlotsSwitch checked={form.fixedSlots} onChange={(value) => updateField("fixedSlots", value)} />
                   </div>
 
                   {!isBuilding && (
